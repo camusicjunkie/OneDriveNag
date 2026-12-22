@@ -3,9 +3,11 @@ function Invoke-ODNagRun {
     .SYNOPSIS
         Performs one Run: reads the account and health state, logs, sets or clears the health marker and prompts.
     .DESCRIPTION
+        Logs RunStarted first, so a run that has nothing else to report still leaves a trace.
         Waits for the client, reads the account, reads the health state when it can matter, adds
         upn, clientRunning, syncState and syncDetail to the logger's context, applies the Nag
         decision, logs its events, sets or clears the health marker and runs the prompt. Returns nothing.
+        A terminating error is logged as RunFailed and rethrown, so the entry script can exit non-zero.
     #>
     [CmdletBinding()]
     param(
@@ -35,45 +37,54 @@ function Invoke-ODNagRun {
         [int] $PromptTimeoutMinutes = 30
     )
 
-    $xamlPath = Join-Path -Path $ModuleRoot -ChildPath 'OneDrivePrompt.xaml'
-    $syncUtilPath = Join-Path -Path $ModuleRoot -ChildPath 'ODSyncUtil.exe'
+    # Logged before anything can wait or fail, and before the context has a upn, so it never counts as a user's state
+    Write-ODNagEvent -Logger $Logger -Event 'RunStarted'
 
-    # Wait for the client before reading any state: a not-yet-started client looks "signed out"
-    $clientRunning = Start-ODClient -Background -TimeoutSeconds $ClientWaitSeconds -Logger $Logger
-    $account = Get-ODAccount -AccountKeyPath $AccountKeyPath -ExpectedTenantId $ExpectedTenantId
-    $userEmail = Resolve-ODAccountEmail -RegistryEmail $account.Email -Logger $Logger
-    $Logger.Context['upn'] = $userEmail
-    $Logger.Context['clientRunning'] = $clientRunning
+    try {
+        $xamlPath = Join-Path -Path $ModuleRoot -ChildPath 'OneDrivePrompt.xaml'
+        $syncUtilPath = Join-Path -Path $ModuleRoot -ChildPath 'ODSyncUtil.exe'
 
-    # Read the health state only when it can matter: an account is configured and the client is running
-    $healthState = 'Unknown'
-    if ($account.Configured -and $clientRunning) {
-        $health = Get-ODHealthState -ExePath $syncUtilPath
-        $healthState = $health.State
-        $Logger.Context['syncState'] = $health.State
-        $Logger.Context['syncDetail'] = $health.Detail
+        # Wait for the client before reading any state: a not-yet-started client looks "signed out"
+        $clientRunning = Start-ODClient -Background -TimeoutSeconds $ClientWaitSeconds -Logger $Logger
+        $account = Get-ODAccount -AccountKeyPath $AccountKeyPath -ExpectedTenantId $ExpectedTenantId
+        $userEmail = Resolve-ODAccountEmail -RegistryEmail $account.Email -Logger $Logger
+        $Logger.Context['upn'] = $userEmail
+        $Logger.Context['clientRunning'] = $clientRunning
+
+        # Read the health state only when it can matter: an account is configured and the client is running
+        $healthState = 'Unknown'
+        if ($account.Configured -and $clientRunning) {
+            $health = Get-ODHealthState -ExePath $syncUtilPath
+            $healthState = $health.State
+            $Logger.Context['syncState'] = $health.State
+            $Logger.Context['syncDetail'] = $health.Detail
+        }
+        elseif ($account.Configured) {
+            $Logger.Context['syncState'] = 'Unknown'
+            $Logger.Context['syncDetail'] = 'OneDrive.exe not running in this session'
+        }
+
+        $markerPresent = Test-Path -Path $HealthMarkerPath
+        $decision = Get-ODNagDecision -AccountConfigured ([bool]$account.Configured) -ClientRunning ([bool]$clientRunning) `
+            -HealthState $healthState -MarkerPresent $markerPresent
+
+        foreach ($e in $decision.Events) {
+            Write-ODNagEvent -Logger $Logger -Event $e
+        }
+
+        switch ($decision.Marker) {
+            'Set'   { $null = New-Item -ItemType File -Path $HealthMarkerPath -Force }
+            'Clear' { if ($markerPresent) { Remove-Item -Path $HealthMarkerPath -Force } }
+        }
+
+        if ($decision.Prompt) {
+            Invoke-ODNagPrompt -Kind $decision.Prompt -Logger $Logger -XamlPath $xamlPath -UserEmail $userEmail `
+                -AccountKeyPath $AccountKeyPath -SyncUtilPath $syncUtilPath -ExpectedTenantId $ExpectedTenantId `
+                -TimeoutMinutes $PromptTimeoutMinutes
+        }
     }
-    elseif ($account.Configured) {
-        $Logger.Context['syncState'] = 'Unknown'
-        $Logger.Context['syncDetail'] = 'OneDrive.exe not running in this session'
-    }
-
-    $markerPresent = Test-Path -Path $HealthMarkerPath
-    $decision = Get-ODNagDecision -AccountConfigured ([bool]$account.Configured) -ClientRunning ([bool]$clientRunning) `
-        -HealthState $healthState -MarkerPresent $markerPresent
-
-    foreach ($e in $decision.Events) {
-        Write-ODNagEvent -Logger $Logger -Event $e
-    }
-
-    switch ($decision.Marker) {
-        'Set'   { $null = New-Item -ItemType File -Path $HealthMarkerPath -Force }
-        'Clear' { if ($markerPresent) { Remove-Item -Path $HealthMarkerPath -Force } }
-    }
-
-    if ($decision.Prompt) {
-        Invoke-ODNagPrompt -Kind $decision.Prompt -Logger $Logger -XamlPath $xamlPath -UserEmail $userEmail `
-            -AccountKeyPath $AccountKeyPath -SyncUtilPath $syncUtilPath -ExpectedTenantId $ExpectedTenantId `
-            -TimeoutMinutes $PromptTimeoutMinutes
+    catch {
+        Write-ODNagEvent -Logger $Logger -Event 'RunFailed' -Data @{ error = $_.Exception.Message }
+        throw
     }
 }

@@ -51,7 +51,7 @@
       <title>Users needing attention</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$") | stats count]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) AND stage!="RunFailed" | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$") | stats count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -99,7 +99,7 @@
       <table>
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
-| where isnotnull(upn)
+| where isnotnull(upn) AND stage!="RunFailed"
 | stats latest(stage) as stage latest(syncState) as syncState latest(_time) as lastSeen by upn
 | eval lastSeen=strftime(lastSeen,"%F %T")
 | sort stage]]></query>

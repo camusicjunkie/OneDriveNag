@@ -41,7 +41,7 @@ The module now exports only `Invoke-ODNagRun` and `New-ODNagLogger`. These funct
 
 ## How it works
 
-1. Each run holds a per-session mutex, so repeat triggers can't stack dialogs.
+1. Each run holds a per-session mutex, so repeat triggers can't stack dialogs. It logs event 1009 as it starts, so a healthy run still leaves a trace.
 2. It waits up to 2 minutes for `OneDrive.exe` to start. A client that hasn't started yet would otherwise look signed out.
 3. If no OneDrive Business account is configured, it shows the **first-login** prompt.
 4. If an account is configured, it runs `ODSyncUtil.exe` and classifies the result:
@@ -59,6 +59,8 @@ WPF needs a single-threaded apartment, so a script started without `-STA` relaun
 The prompt opens in front of other windows but doesn't stay on top. If OneDrive's own sign-in window is open too, the user can bring it forward.
 
 The script never writes to the console. If the event source isn't registered, events go to `%LOCALAPPDATA%\OneDriveAdoption\nag.log` instead.
+
+If the script can't start (the module is missing, unreadable or blocked), it writes a `StartupFailed` record to that same file and exits 1. That record never reaches the event log, because the logger is part of the module. If a run fails after starting, it logs event 1015 and exits 1. Task Scheduler shows the exit code as the last run result.
 
 ### Parameters
 
@@ -98,7 +100,9 @@ This is the same value `New-EventLog` writes, so it replaces `Register-OneDriveN
   - At log on, any user, 2-minute delay, repeat every 2 hours indefinitely. The repeat catches the roughly weekly DISA token expiry mid-session.
   - On connection to user session (Citrix reconnects).
   - On workstation unlock (physical machines).
-- **Settings:** Do not start a new instance; stop if it runs longer than 1 hour.
+- **Settings:** Run a new instance in parallel; stop if it runs longer than 1 hour.
+
+  This doesn't stack prompts: the script's own per-session mutex makes a second run in the same session exit at once. "Do not start a new instance" only adds a risk. If a second user is logged on (fast user switching, multi-session hosts), one user's open prompt could stop the task from starting for the other. With one user per machine the two settings behave the same.
 - **Action:**
 
   ```
@@ -112,7 +116,7 @@ Target the Files and Scheduled Task items at Windows 11. Start with a pilot secu
 ## Things to check in a DoD build
 
 - **Execution policy:** An AllSigned policy set by GPO overrides `-ExecutionPolicy Bypass`. Sign `Invoke-OneDriveNag.ps1`, `OneDriveNag.psm1`, and `OneDriveNag.psd1` in the build output with your code-signing certificate. Sign after building: the build rewrites the `.psm1` and `.psd1`, which breaks any signature on the source copies.
-- **WDAC/AppLocker:** These run unsigned scripts in Constrained Language Mode. CLM blocks `Add-Type` and `XamlReader`, so the dialog silently fails to render.
+- **WDAC/AppLocker:** These run unsigned scripts in Constrained Language Mode. CLM blocks the .NET calls the script needs, so it stops at startup: no events, a `StartupFailed` record in `nag.log`, and exit code 1.
 - **ODSyncUtil.exe:** It's an unsigned binary from GitHub. Build it from source in GitLab, sign it, and allow it in WDAC.
 - **First boot:** Startup policy processing is asynchronous, so the files may arrive after the first logon. The task's delay and repeat triggers handle this; an early run fails and the next one retries.
 - **Console flash:** `-WindowStyle Hidden` still flashes a console briefly. On Windows 11, running the command as `conhost.exe --headless powershell.exe …` usually hides it. Test before you rely on it.
@@ -126,11 +130,13 @@ All events use source `OneDriveAdoption` in the Application log. The message is 
 | 1000 / 1001 / 1002 / 1004 | First-login prompt shown / acted / deferred / timed out or dismissed |
 | 1005 / 1006 / 1007 / 1008 | Re-auth prompt shown / acted / deferred / timed out or dismissed |
 | 1003 | Healthy (logged once each time the account recovers) |
+| 1009 | Run started. Logged by every run, before anything else, without `upn` |
 | 1010 | Unknown: client not running, or ODSyncUtil unavailable; no prompt |
 | 1011 | Degraded: a problem signing in won't fix; no prompt |
 | 1012 | AD email lookup failed; the logon name was used instead (warning) |
 | 1013 | `OneDrive.exe` not found when starting the client (error) |
 | 1014 | Signed in through OneDrive's own window while the prompt was open; no action taken. `stage` says which prompt, `action` says how it closed |
+| 1015 | Run failed partway; `error` holds the reason (error) |
 
 Events 1004 and 1008 log two stages each: `FirstLoginTimedOut` / `FirstLoginDismissed` and `ReauthTimedOut` / `ReauthDismissed`. Events are defined once, in `Source/Private/Get-ODNagEventTable.ps1`.
 
@@ -143,6 +149,7 @@ Current state per user:
 ```
 index=wineventlog SourceName=OneDriveAdoption
 | spath input=Message
+| where isnotnull(upn) AND stage!="RunFailed"
 | stats latest(stage) as stage latest(syncState) as syncState latest(_time) as lastSeen by upn
 ```
 
@@ -150,11 +157,11 @@ A Simple XML dashboard is in `Splunk/OneDriveNag.xml`. In Splunk, create a new d
 
 - Prompt funnel, events over time, and current state per user.
 - Degraded and Unknown events by `syncDetail`, for tuning `AuthPattern`.
-- Machines where a prompt was shown with no outcome logged, which points to Constrained Language Mode.
+- Machines where a prompt was shown with no outcome logged, which points to a run that was stopped or failed while the prompt was open.
 
 ## Pilot checklist
 
 - [ ] **Tune `AuthPattern`.** The default is `signed.?out|sign.?in (required|needed)|auth|credential`, matched per root against `CurrentStateString` and `Label` only (a bare "Signed in" label is healthy). `UnknownPattern` (default `Unknown \(\d+\)|Start OneDrive`) catches a closed client. Run the pilot for a week, then check what `syncDetail` actually says when a token has expired. Don't trust the NeedsReauth match until then. Degraded and Unknown events show where the classifier is guessing.
 - [ ] **Check the re-check after re-auth.** Right after a sign-in, ODSyncUtil may still report the old auth state, so the check after the prompt misses it and "Sign in now" restarts OneDrive anyway. If 1006 events are often followed shortly by 1003 for the same user, add a short delay before the check.
 - [ ] **Confirm `Start-ODClient -Restart`.** Check that it brings up the sign-in window for an expired token on your OneDrive build.
-- [ ] **Confirm FullLanguage mode.** Check that your WDAC/AppLocker policy runs the signed scripts in FullLanguage mode. If they drop to Constrained Language, you'll see Shown events with no Acted or Deferred event after them.
+- [ ] **Confirm FullLanguage mode.** Check that your WDAC/AppLocker policy runs the signed scripts in FullLanguage mode. If they drop to Constrained Language, you'll see no events at all from that user, and a `StartupFailed` record in their `nag.log`.

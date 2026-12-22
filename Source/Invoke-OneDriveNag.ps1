@@ -12,6 +12,9 @@
     Events are defined once, in the private event table (Get-ODNagEventTable). Their IDs and
     meanings are listed in the README. A new event goes in that table and in the README.
 
+    Exits 1 when startup or the run fails. A startup failure (such as a module that can't be
+    loaded) is written to the fallback log file as StartupFailed, because the logger isn't available yet.
+
 .EXAMPLE
     powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Program Files\OneDriveNag\Invoke-OneDriveNag.ps1"
 #>
@@ -62,24 +65,58 @@ if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
     return
 }
 
-
 # One run per session: a "Local\" mutex is scoped to this session, so repeat triggers can't stack dialogs
-$mutex = [System.Threading.Mutex]::new($false, 'Local\OneDriveNag')
-if (-not $mutex.WaitOne(0)) { return }
-
+$mutex = $null
+$ownsMutex = $false
 try {
-    Import-Module -Name (Join-Path -Path $ModuleRoot -ChildPath 'OneDriveNag.psd1') -Force
+    try {
+        $mutex = [System.Threading.Mutex]::new($false, 'Local\OneDriveNag')
+        $ownsMutex = $mutex.WaitOne(0)
+        if (-not $ownsMutex) { return }
 
-    # One logger for the run; Invoke-ODNagRun adds to its context as the account and health state become known
-    $logger = New-ODNagLogger -LogSource $LogSource -FallbackLogPath $FallbackLogPath
+        Import-Module -Name (Join-Path -Path $ModuleRoot -ChildPath 'OneDriveNag.psd1') -Force -ErrorAction Stop
+
+        # One logger for the run; Invoke-ODNagRun adds to its context as the account and health state become known
+        $logger = New-ODNagLogger -LogSource $LogSource -FallbackLogPath $FallbackLogPath
+    }
+    catch {
+        # The module may not have loaded, so its logger can't be used: write to the fallback file.
+        # Only cmdlets and core types here, so this also works in Constrained Language Mode.
+        $failure = $_.Exception.Message
+        try {
+            $directory = Split-Path -Path $FallbackLogPath -Parent
+            if (-not (Test-Path -Path $directory)) {
+                $null = New-Item -ItemType Directory -Path $directory -Force -ErrorAction Stop
+            }
+            $record = [ordered]@{
+                schema    = 2
+                timestamp = (Get-Date).ToUniversalTime().ToString('o')
+                stage     = 'StartupFailed'
+                user      = $env:USERNAME
+                computer  = $env:COMPUTERNAME
+                error     = $failure
+            }
+            Add-Content -Path $FallbackLogPath -Value ($record | ConvertTo-Json -Compress) -ErrorAction Stop
+        }
+        catch {
+            # Nowhere left to log; the exit code still reports the failure
+        }
+        exit 1
+    }
 
     $healthMarker = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'OneDriveAdoption\healthy.flag'
 
-    Invoke-ODNagRun -Logger $logger -ModuleRoot $ModuleRoot -AccountKeyPath $AccountKeyPath `
-        -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker `
-        -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes
+    try {
+        Invoke-ODNagRun -Logger $logger -ModuleRoot $ModuleRoot -AccountKeyPath $AccountKeyPath `
+            -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker `
+            -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes
+    }
+    catch {
+        # Invoke-ODNagRun has already logged RunFailed; make Task Scheduler see the failure too
+        exit 1
+    }
 }
 finally {
-    $mutex.ReleaseMutex()
-    $mutex.Dispose()
+    if ($ownsMutex) { $mutex.ReleaseMutex() }
+    if ($null -ne $mutex) { $mutex.Dispose() }
 }

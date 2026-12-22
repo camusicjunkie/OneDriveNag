@@ -1,0 +1,49 @@
+# Runs the entry script in its own process. -STA exists only on Windows, so these are skipped elsewhere.
+BeforeDiscovery {
+    $script:notWindows = [Environment]::OSVersion.Platform -ne 'Win32NT'
+}
+
+Describe 'Invoke-OneDriveNag.ps1 exit code and startup log' {
+    BeforeEach {
+        $script:entry = Join-Path $PSScriptRoot '..\Source\Invoke-OneDriveNag.ps1'
+        $script:shell = (Get-Process -Id $PID).Path
+        $script:root = Join-Path $TestDrive ([guid]::NewGuid())
+        $script:log = Join-Path $script:root 'logs\nag.log'
+        $null = New-Item -ItemType Directory -Path $script:root
+        $script:start = {
+            $null = & $script:shell -STA -NoProfile -ExecutionPolicy Bypass -File $script:entry -ModuleRoot $script:root -FallbackLogPath $script:log 2>&1
+            $LASTEXITCODE
+        }
+        # Stands in for the built module: same exports, with the given body for the run
+        $script:newModule = {
+            param($RunBody)
+            Set-Content (Join-Path $script:root 'OneDriveNag.psm1') @"
+function New-ODNagLogger { param(`$LogSource, `$FallbackLogPath) [pscustomobject]@{} }
+function Invoke-ODNagRun { param(`$Logger, `$ModuleRoot, `$AccountKeyPath, `$ExpectedTenantId, `$HealthMarkerPath, `$ClientWaitSeconds, `$PromptTimeoutMinutes) $RunBody }
+"@
+            New-ModuleManifest -Path (Join-Path $script:root 'OneDriveNag.psd1') -RootModule 'OneDriveNag.psm1' -FunctionsToExport 'New-ODNagLogger', 'Invoke-ODNagRun'
+        }
+    }
+
+    It 'exits 1 and logs StartupFailed to the file when the module is missing' -Skip:$script:notWindows {
+        & $script:start | Should -Be 1
+
+        $record = Get-Content $script:log | ConvertFrom-Json
+        $record.stage | Should -Be 'StartupFailed'
+        $record.error | Should -Match 'OneDriveNag'
+    }
+
+    It 'exits 1 without a StartupFailed record when the run fails' -Skip:$script:notWindows {
+        & $script:newModule "throw 'boom'"
+
+        & $script:start | Should -Be 1
+        Test-Path $script:log | Should -BeFalse
+    }
+
+    It 'exits 0 when the run succeeds' -Skip:$script:notWindows {
+        & $script:newModule ''
+
+        & $script:start | Should -Be 0
+        Test-Path $script:log | Should -BeFalse
+    }
+}
