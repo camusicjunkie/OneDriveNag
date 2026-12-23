@@ -46,4 +46,18 @@ function Invoke-ODNagRun { param(`$Logger, `$ModuleRoot, `$AccountKeyPath, `$Exp
         & $script:start | Should -Be 0
         Test-Path $script:log | Should -BeFalse
     }
+
+    # The scheduled task runs exactly this way: Windows PowerShell 5.1, -File, no -ModuleRoot
+    It 'finds the module beside the script when -ModuleRoot is not given (<Shell>)' -Skip:$script:notWindows -ForEach @(
+        @{ Shell = 'powershell.exe' }
+        @{ Shell = 'current shell' }
+    ) {
+        & $script:newModule ''
+        Copy-Item -Path $script:entry -Destination $script:root
+        $exe = if ($Shell -eq 'current shell') { $script:shell } else { $Shell }
+
+        $null = & $exe -STA -NoProfile -ExecutionPolicy Bypass -File (Join-Path $script:root 'Invoke-OneDriveNag.ps1') -FallbackLogPath $script:log 2>&1
+
+        $LASTEXITCODE | Should -Be 0 -Because "startup logged: $(Get-Content $script:log -Raw -ErrorAction SilentlyContinue)"
+    }
 }
