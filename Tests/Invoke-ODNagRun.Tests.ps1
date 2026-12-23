@@ -72,7 +72,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be $Want
+        @($events.Event) | Should -Be (@('RunStarted') + $Want)
         (Test-Path $script:marker) | Should -Be ($MarkerAfter -eq 'present')
         # The hidden background start while waiting for the client is not a prompt launch
         @($launches | Where-Object { $_ -ne '/background' }) | Should -BeNullOrEmpty
@@ -94,7 +94,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be $Want
+        @($events.Event) | Should -Be (@('RunStarted') + $Want)
         @($launches | Where-Object { $_ -ne '/background' }) | Should -Be $Launch
         Should -Invoke Show-ODNagDialog -Times 1 -Exactly
     }
@@ -110,7 +110,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be $Want
+        @($events.Event) | Should -Be (@('RunStarted') + $Want)
         @($launches | Where-Object { $_ -ne '/background' }) | Should -Be $Launch
     }
 
@@ -120,7 +120,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be @('FirstLoginShown', 'FirstLoginDeferred')
+        @($events.Event) | Should -Be @('RunStarted', 'FirstLoginShown', 'FirstLoginDeferred')
         Should -Invoke Show-ODNagDialog -Times 1 -Exactly
     }
 
@@ -134,7 +134,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be @('EmailLookupFailed', 'FirstLoginShown', 'FirstLoginDeferred')
+        @($events.Event) | Should -Be @('RunStarted', 'EmailLookupFailed', 'FirstLoginShown', 'FirstLoginDeferred')
     }
 
     It 'prompts for <State> and clears the marker' -ForEach @(
@@ -146,7 +146,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be @('ReauthShown', 'ReauthDeferred')
+        @($events.Event) | Should -Be @('RunStarted', 'ReauthShown', 'ReauthDeferred')
         (Test-Path $script:marker) | Should -BeFalse
     }
 
@@ -159,7 +159,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be $Want
+        @($events.Event) | Should -Be (@('RunStarted') + $Want)
         @($launches | Where-Object { $_ -ne '/background' }) | Should -BeNullOrEmpty
     }
 
@@ -170,7 +170,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        @($events.Event) | Should -Be @('FirstLoginShown', 'FirstLoginActed', 'ClientNotFound')
+        @($events.Event) | Should -Be @('RunStarted', 'FirstLoginShown', 'FirstLoginActed', 'ClientNotFound')
         $launches | Should -BeNullOrEmpty
     }
 
@@ -179,7 +179,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        $context = $events[0].Context
+        $context = $events[-1].Context
         $context['upn'] | Should -Be 'a@b.mil'
         $context['clientRunning'] | Should -BeTrue
         $context['syncState'] | Should -Be 'Healthy'
@@ -191,7 +191,7 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        $context = $events[0].Context
+        $context = $events[-1].Context
         $context['clientRunning'] | Should -BeFalse
         $context['syncState'] | Should -Be 'Unknown'
         $context['syncDetail'] | Should -Be 'OneDrive.exe not running in this session'
@@ -202,7 +202,25 @@ Describe 'Invoke-ODNagRun' {
 
         & $script:run
 
-        $events[0].Context['upn'] | Should -Be 'ad@b.mil'
-        $events[0].Context.ContainsKey('syncState') | Should -BeFalse
+        $events[-1].Context['upn'] | Should -Be 'ad@b.mil'
+        $events[-1].Context.ContainsKey('syncState') | Should -BeFalse
+    }
+
+    It 'logs RunStarted before the client wait and without a upn' {
+        Mock Start-ODClient { $script:eventsAtWait = @($script:events.Event); $true }
+
+        & $script:run
+
+        $script:eventsAtWait | Should -Be @('RunStarted')
+        $events[0].Context.ContainsKey('upn') | Should -BeFalse
+    }
+
+    It 'logs RunFailed with the reason and rethrows when the run fails' {
+        Mock Get-ODHealthState { throw 'boom' }
+
+        { & $script:run } | Should -Throw 'boom'
+
+        @($events.Event) | Should -Be @('RunStarted', 'RunFailed')
+        $events[-1].Data['error'] | Should -Be 'boom'
     }
 }

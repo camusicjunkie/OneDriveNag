@@ -29,10 +29,12 @@ function Get-ODNagEventTable {
         & $define "$($kind.Name)SignedInElsewhere" 1014
     }
     & $define 'Healthy' 1003
+    & $define 'RunStarted' 1009
     & $define 'StatusUnknown' 1010
     & $define 'Degraded' 1011 'Warning'
     & $define 'EmailLookupFailed' 1012 'Warning'
     & $define 'ClientNotFound' 1013 'Error'
+    & $define 'RunFailed' 1015 'Error'
 
     $table
 }

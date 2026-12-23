@@ -5,7 +5,7 @@ Prompts a user to sign in to OneDrive, or back in when the token expires, and lo
 ## Language
 
 **Run**:
-One invocation of the entry script in a session, from reading the account and client state to the last event logged. At most one run is active per session.
+One invocation of the entry script in a session, from event 1009 (run started) to the last event logged. At most one run is active per session. A run that fails partway logs 1015.
 
 **Prompt kind**:
 Which prompt the user sees: `FirstLogin` or `Reauth`. It selects the prompt text and the event IDs.
@@ -27,7 +27,7 @@ The classification of a configured account's sync status. It decides whether to 
 The file `%LOCALAPPDATA%\OneDriveAdoption\healthy.flag`. It makes event 1003 log once per recovery rather than on every run. A `Healthy` run with no marker logs 1003 and creates it. A `NeedsReauth`, `NotSignedIn` or `Degraded` run deletes it, so the next `Healthy` run logs the recovery. `Unknown` leaves it alone.
 
 **Nag decision**:
-What one run logs, shows and launches, given the account, the client and the health state.
+What one run logs, shows and launches, given the account, the client and the health state. Event 1009 comes before the decision on every run and isn't listed here.
 
 | Situation | Logs | Shows | Launches |
 |---|---|---|---|
