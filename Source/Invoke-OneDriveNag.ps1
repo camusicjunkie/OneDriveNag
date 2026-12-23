@@ -20,8 +20,8 @@
 #>
 [CmdletBinding()]
 param(
-    # Folder holding OneDriveNag.psd1/.psm1, OneDrivePrompt.xaml and ODSyncUtil.exe
-    [string] $ModuleRoot = $PSScriptRoot,
+    # Folder holding OneDriveNag.psd1/.psm1, OneDrivePrompt.xaml and ODSyncUtil.exe; defaults to the script's folder
+    [string] $ModuleRoot = '',
 
     # Seconds to wait for OneDrive.exe to start before evaluating its state
     [int] $ClientWaitSeconds = 120,
@@ -41,6 +41,9 @@ param(
     # Flat file used only when the event source is not registered
     [string] $FallbackLogPath = (Join-Path -Path $env:LOCALAPPDATA -ChildPath 'OneDriveAdoption\nag.log')
 )
+
+# Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there when started with -File
+if (-not $ModuleRoot) { $ModuleRoot = $PSScriptRoot }
 
 # Remove any trailing backslash: in a quoted argument, \" escapes the closing quote
 $ModuleRoot = $ModuleRoot.TrimEnd('\')
