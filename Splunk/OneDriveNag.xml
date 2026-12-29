@@ -195,7 +195,7 @@
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
 | where stage="SyncDiagnostics"
-| stats latest(logStatus) as logStatus latest(numFileFailedUploads) as failedUploads latest(numUploadErrorsReported) as uploadErrors latest(syncStallDetected) as stalled latest(filesToUpload) as waiting latest(logAgeMinutes) as logAgeMinutes latest(_time) as lastSeen by upn, computer
+| stats latest(logStatus) as logStatus latest(numFileFailedUploads) as failedUploads latest(numUploadErrorsReported) as uploadErrors latest(syncStallDetected) as stalled latest(FilesToUpload) as waiting latest(logAgeMinutes) as logAgeMinutes latest(_time) as lastSeen by upn, computer
 | where logStatus!="Read" OR failedUploads>0 OR uploadErrors>0 OR stalled>0 OR logAgeMinutes>1440
 | eval lastSeen=strftime(lastSeen,"%F %T")
 | sort - failedUploads]]></query>

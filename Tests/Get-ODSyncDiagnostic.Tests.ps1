@@ -12,11 +12,11 @@ SyncProgressState: 16777216
 
 Diagnostic Report
 UtcNow: {0}
+FilesToDownload = 5
 FilesToUpload = 3
 cid = 7ff397bd-b182-4d37-b663-8302c344beb0
 device = PC-SECRET
 filesToDownload = 1
-filesToUpload = 99
 numFileFailedDownloads = 0
 numFileFailedUploads = 2
 numDownloadErrorsReported = 0
@@ -41,9 +41,9 @@ username = SECRET
         $result['logAgeMinutes'] | Should -BeIn 89, 90, 91
     }
 
-    It 'takes the first of two names that differ only in case' {
+    It 'reads FilesToDownload when filesToDownload is there too' {
         $script:sample -f '2026-12-29T10:00:35.0000000Z' | Set-Content $script:log
-        (Get-ODSyncDiagnostic -Path $script:log)['filesToUpload'] | Should -Be 3
+        (Get-ODSyncDiagnostic -Path $script:log)['FilesToDownload'] | Should -Be 5
     }
 
     It 'returns nothing that identifies the user or device' {

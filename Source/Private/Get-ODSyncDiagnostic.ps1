@@ -16,29 +16,28 @@ function Get-ODSyncDiagnostic {
         [string] $Path
     )
 
-    $counters = 'syncProgressState', 'filesToUpload', 'filesToDownload', 'numFileFailedUploads', 'numFileFailedDownloads',
+    $counters = 'syncProgressState', 'FilesToUpload', 'FilesToDownload', 'numFileFailedUploads', 'numFileFailedDownloads',
         'numUploadErrorsReported', 'numDownloadErrorsReported', 'syncStallDetected', 'uptimeSecs'
 
     try {
         if (-not (Test-Path -Path $Path)) { return @{ logStatus = 'Missing' } }
 
-        $result = @{}
-        foreach ($line in Get-Content -Path $Path -TotalCount 1000 -ErrorAction Stop) {
-            if ($line -match '^\s*(\w+)\s*=\s*(-?\d+)\s*$') {
-                # The file repeats some names in another case; the first one wins
-                $name = $counters | Where-Object { $_ -eq $Matches[1] }
-                if ($name -and -not $result.ContainsKey($name)) { $result[$name] = [long]$Matches[2] }
-            }
-            elseif ($line -match '^\s*UtcNow:\s*(\S+)' -and -not $result.ContainsKey('logAgeMinutes')) {
-                $written = [DateTimeOffset]::MinValue
-                if ([DateTimeOffset]::TryParse($Matches[1], [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$written)) {
-                    $result['logAgeMinutes'] = [long][Math]::Round(([DateTimeOffset]::UtcNow - $written).TotalMinutes)
-                }
-            }
-        }
+        $lines = @(Get-Content -Path $Path -ErrorAction Stop)
 
-        $found = @($result.Keys | Where-Object { $_ -ne 'logAgeMinutes' }).Count
-        $result['logStatus'] = if ($found -gt 0) { 'Read' } else { 'Unrecognised' }
+        # Keep only the wanted lines, matching case: the file has both FilesToDownload and
+        # filesToDownload, and ConvertFrom-StringData stops on a repeated name
+        $wanted = $lines -cmatch "^\s*($($counters -join '|'))\s*=\s*-?\d+\s*$"
+        if (-not $wanted) { return @{ logStatus = 'Unrecognised' } }
+
+        $result = @{ logStatus = 'Read' }
+        $values = $wanted -join "`n" | ConvertFrom-StringData
+        foreach ($name in $values.Keys) { $result[$name] = [long]$values[$name] }
+
+        $written = [DateTimeOffset]::MinValue
+        $utcNow = "$($lines -match '^\s*UtcNow:' | Select-Object -First 1)" -replace '^\s*UtcNow:\s*'
+        if ([DateTimeOffset]::TryParse($utcNow, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$written)) {
+            $result['logAgeMinutes'] = [long][Math]::Round(([DateTimeOffset]::UtcNow - $written).TotalMinutes)
+        }
         return $result
     }
     catch { return @{ logStatus = 'Unreadable'; error = $_.Exception.Message } }
