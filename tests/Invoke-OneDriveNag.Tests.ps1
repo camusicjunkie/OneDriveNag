@@ -5,7 +5,7 @@ BeforeDiscovery {
 
 Describe 'Invoke-OneDriveNag.ps1 exit code and startup log' {
     BeforeEach {
-        $script:entry = Join-Path $PSScriptRoot '..\Source\Invoke-OneDriveNag.ps1'
+        $script:entry = Join-Path $PSScriptRoot '..\source\Invoke-OneDriveNag.ps1'
         $script:shell = (Get-Process -Id $PID).Path
         $script:root = Join-Path $TestDrive ([guid]::NewGuid())
         $script:log = Join-Path $script:root 'logs\nag.log'

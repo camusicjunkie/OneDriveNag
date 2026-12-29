@@ -2,18 +2,18 @@
 
 ## Build
 
-The module is laid out as source under `Source/` and assembled with
-[ModuleBuilder](https://github.com/PoshCode/ModuleBuilder); `Source/build.psd1` is the build
+The module is laid out as source under `source/` and assembled with
+[ModuleBuilder](https://github.com/PoshCode/ModuleBuilder); `source/build.psd1` is the build
 configuration and the output lands in `build/` (gitignored).
 
 ```powershell
-Build-Module -SourcePath ./Source/build.psd1
+Build-Module -SourcePath ./source/build.psd1
 ```
 
-Each function lives in its own file under `Source/Public/`, named after the function. The build
+Each function lives in its own file under `source/public/`, named after the function. The build
 joins them into `OneDriveNag.psm1`. A new public function also goes in `FunctionsToExport` in
-`Source/OneDriveNag.psd1`; `Tests/ModuleManifest.Tests.ps1` fails when the two disagree. Helpers that should
-not be exported go in `Source/Private/`. `Invoke-OneDriveNag.ps1`, `OneDrivePrompt.xaml` and
+`source/OneDriveNag.psd1`; `tests/ModuleManifest.Tests.ps1` fails when the two disagree. Helpers that should
+not be exported go in `source/private/`. `Invoke-OneDriveNag.ps1`, `OneDrivePrompt.xaml` and
 `Register-OneDriveNagSource.ps1` are copied into the output as they are (`CopyPaths`).
 
 ## Test
@@ -26,7 +26,7 @@ See the Test section of `README.md`. CI runs the tests, PSScriptAnalyzer and the
   the module keeps no state. The entry script holds the defaults and passes them in.
 - Nothing writes to the console. The task runs hidden and non-interactively, so log to the event
   log with `Write-ODNagEvent` instead of `Write-Host`, `Write-Warning` or `Write-Verbose`. Events are
-  defined once, in the table returned by `Source/Private/Get-ODNagEventTable.ps1`. A new event goes
+  defined once, in the table returned by `source/private/Get-ODNagEventTable.ps1`. A new event goes
   in that table and in the event table in `README.md`. Functions log through the logger from
   `New-ODNagLogger`, never through a log source or path parameter.
 - Everything runs in the logged-on user's session: the StorageProviderStatusUI API that

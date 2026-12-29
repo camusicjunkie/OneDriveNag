@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..\Source\Private\Get-ODSyncDiagnostic.ps1')
+    . (Join-Path $PSScriptRoot '..\source\private\Get-ODSyncDiagnostic.ps1')
 }
 
 Describe 'Get-ODSyncDiagnostic' {
