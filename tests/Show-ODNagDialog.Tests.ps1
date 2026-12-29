@@ -6,9 +6,9 @@ BeforeDiscovery {
 
 Describe 'Show-ODNagDialog' -Skip:$script:noWpf {
     BeforeAll {
-        . (Join-Path $PSScriptRoot '..\Source\Private\Show-ODNagDialog.ps1')
+        . (Join-Path $PSScriptRoot '..\source\private\Show-ODNagDialog.ps1')
         Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-        $script:xamlPath = Join-Path $PSScriptRoot '..\Source\OneDrivePrompt.xaml'
+        $script:xamlPath = Join-Path $PSScriptRoot '..\source\OneDrivePrompt.xaml'
 
         # Clicks the named buttons in the open prompt and records what it shows after the first
         $script:click = {

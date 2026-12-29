@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..\Source\Private\Get-ODPromptResult.ps1')
+    . (Join-Path $PSScriptRoot '..\source\private\Get-ODPromptResult.ps1')
 }
 
 Describe 'Get-ODPromptResult' {

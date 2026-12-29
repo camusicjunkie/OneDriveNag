@@ -1,6 +1,6 @@
 BeforeAll {
     foreach ($file in 'Invoke-ODSyncUtil', 'Get-ODHealthState', 'Test-ODSignInReachable', 'Resolve-ODHealthState') {
-        . (Join-Path $PSScriptRoot "..\Source\Private\$file.ps1")
+        . (Join-Path $PSScriptRoot "..\source\private\$file.ps1")
     }
 }
 

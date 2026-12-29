@@ -6,7 +6,7 @@ Describe 'Built module' {
             $script:out = Join-Path ([IO.Path]::GetTempPath()) "ODNagBuild-$([guid]::NewGuid())"
             Push-Location $repo
             try {
-                Build-Module -SourcePath ./Source/build.psd1 -OutputDirectory $script:out
+                Build-Module -SourcePath ./source/build.psd1 -OutputDirectory $script:out
             }
             finally { Pop-Location }
             $script:manifest = Get-ChildItem $script:out -Recurse -Filter OneDriveNag.psd1 | Select-Object -First 1

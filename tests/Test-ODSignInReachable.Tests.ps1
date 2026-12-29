@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..\Source\Private\Test-ODSignInReachable.ps1')
+    . (Join-Path $PSScriptRoot '..\source\private\Test-ODSignInReachable.ps1')
 }
 
 Describe 'Test-ODSignInReachable' {

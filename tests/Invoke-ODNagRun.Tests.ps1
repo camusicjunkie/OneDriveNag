@@ -1,10 +1,10 @@
 BeforeAll {
-    $source = Join-Path $PSScriptRoot '..\Source'
-    foreach ($file in 'Private\Get-ODPromptProfile', 'Private\Get-ODClientPath', 'Private\Test-ODClientRunning',
-        'Private\Invoke-ODSyncUtil', 'Private\Find-ODDirectoryUser', 'Private\Invoke-ODNagPrompt',
-        'Private\Show-ODNagDialog', 'Private\Get-ODAccount', 'Private\Resolve-ODAccountEmail',
-        'Private\Get-ODHealthState', 'Private\Get-ODSyncDiagnostic', 'Private\Test-ODSignInReachable', 'Private\Resolve-ODHealthState', 'Private\Get-ODNagDecision', 'Private\Get-ODPromptResult',
-        'Private\Start-ODClient', 'Private\Write-ODNagEvent', 'Public\New-ODNagLogger', 'Public\Invoke-ODNagRun') {
+    $source = Join-Path $PSScriptRoot '..\source'
+    foreach ($file in 'private\Get-ODPromptProfile', 'private\Get-ODClientPath', 'private\Test-ODClientRunning',
+        'private\Invoke-ODSyncUtil', 'private\Find-ODDirectoryUser', 'private\Invoke-ODNagPrompt',
+        'private\Show-ODNagDialog', 'private\Get-ODAccount', 'private\Resolve-ODAccountEmail',
+        'private\Get-ODHealthState', 'private\Get-ODSyncDiagnostic', 'private\Test-ODSignInReachable', 'private\Resolve-ODHealthState', 'private\Get-ODNagDecision', 'private\Get-ODPromptResult',
+        'private\Start-ODClient', 'private\Write-ODNagEvent', 'public\New-ODNagLogger', 'public\Invoke-ODNagRun') {
         . (Join-Path $source "$file.ps1")
     }
 

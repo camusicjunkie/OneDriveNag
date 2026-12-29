@@ -6,32 +6,32 @@ It runs in each user's own session from a scheduled task. It works the same on p
 
 ## Build
 
-The source lives under `Source/` and is assembled with [ModuleBuilder](https://github.com/PoshCode/ModuleBuilder). `Source/build.psd1` is the build configuration.
+The source lives under `source/` and is assembled with [ModuleBuilder](https://github.com/PoshCode/ModuleBuilder). `source/build.psd1` is the build configuration.
 
 ```powershell
-Build-Module -SourcePath ./Source/build.psd1
+Build-Module -SourcePath ./source/build.psd1
 ```
 
 The output lands in `build/OneDriveNag/<version>/` (gitignored). That folder is what you deploy.
 
 ## Test
 
-Tests are [Pester 5](https://pester.dev) and live in `Tests/`, outside `Source/`, so the build leaves them out of its output. Run them from the repo root:
+Tests are [Pester 5](https://pester.dev) and live in `tests/`, outside `source/`, so the build leaves them out of its output. Run them from the repo root:
 
 ```powershell
-Invoke-Pester -Path ./Tests -Output Detailed
+Invoke-Pester -Path ./tests -Output Detailed
 ```
 
 They mock `Invoke-ODSyncUtil`, so they need no OneDrive or `ODSyncUtil.exe`.
 
 | Path | Purpose |
 |---|---|
-| `Source/Public/` | The exported functions, one file each: `Invoke-ODNagRun` and `New-ODNagLogger`. The build joins them into `OneDriveNag.psm1`. `Invoke-ODNagRun` performs one Run and is tested end to end in `Tests/Invoke-ODNagRun.Tests.ps1`, with mocks at the private functions and a `TestDrive:` marker path. |
-| `Source/Private/` | Every other function. The module uses them but does not export them, such as `Invoke-ODSyncUtil`. Their unit tests dot-source the files directly. |
-| `Source/OneDriveNag.psd1` | Module manifest. The build stamps the exported function list into the output copy. |
-| `Source/Invoke-OneDriveNag.ps1` | Entry point the scheduled task runs. Relaunches with `-STA`, takes the session mutex, imports the module, creates the logger and calls `Invoke-ODNagRun`, which performs the whole Run (state checks, prompt, events, marker). |
-| `Source/OneDrivePrompt.xaml` | WPF layout for the prompt window. It holds no title or message text; each prompt kind's text is defined once in the module (`Get-ODPromptProfile`) and passed to `Show-ODNagDialog` by the private `Invoke-ODNagPrompt`. `Invoke-ODNagPrompt` handles a prompt of either kind (`FirstLogin` or `Reauth`) end to end: it shows the dialog, re-checks the state, logs the events and starts or restarts the client. |
-| `Source/Register-OneDriveNagSource.ps1` | Optional. Registers the event log source on one machine. The GPO below does the same job. |
+| `source/public/` | The exported functions, one file each: `Invoke-ODNagRun` and `New-ODNagLogger`. The build joins them into `OneDriveNag.psm1`. `Invoke-ODNagRun` performs one Run and is tested end to end in `tests/Invoke-ODNagRun.Tests.ps1`, with mocks at the private functions and a `TestDrive:` marker path. |
+| `source/private/` | Every other function. The module uses them but does not export them, such as `Invoke-ODSyncUtil`. Their unit tests dot-source the files directly. |
+| `source/OneDriveNag.psd1` | Module manifest. The build stamps the exported function list into the output copy. |
+| `source/Invoke-OneDriveNag.ps1` | Entry point the scheduled task runs. Relaunches with `-STA`, takes the session mutex, imports the module, creates the logger and calls `Invoke-ODNagRun`, which performs the whole Run (state checks, prompt, events, marker). |
+| `source/OneDrivePrompt.xaml` | WPF layout for the prompt window. It holds no title or message text; each prompt kind's text is defined once in the module (`Get-ODPromptProfile`) and passed to `Show-ODNagDialog` by the private `Invoke-ODNagPrompt`. `Invoke-ODNagPrompt` handles a prompt of either kind (`FirstLogin` or `Reauth`) end to end: it shows the dialog, re-checks the state, logs the events and starts or restarts the client. |
+| `source/Register-OneDriveNagSource.ps1` | Optional. Registers the event log source on one machine. The GPO below does the same job. |
 
 The build copies the script, XAML and registration script next to the module, so the output folder holds everything except `ODSyncUtil.exe`. That binary reads per-user sync status; build it and add it to the deployed folder yourself (see [Things to check in a DoD build](#things-to-check-in-a-dod-build)).
 
@@ -144,7 +144,7 @@ All events use source `OneDriveAdoption` in the Application log. The message is 
 | 1015 | Run failed partway; `error` holds the reason (error) |
 | 1016 | Sync counters from `SyncDiagnostics.log`, logged by every run with an account and a running client. `logStatus` is `Read`, `Missing`, `Unrecognised` or `Unreadable`; `logAgeMinutes` is how old the file's report is |
 
-Events 1004 and 1008 log two stages each: `FirstLoginTimedOut` / `FirstLoginDismissed` and `ReauthTimedOut` / `ReauthDismissed`. Events are defined once, in `Source/Private/Get-ODNagEventTable.ps1`.
+Events 1004 and 1008 log two stages each: `FirstLoginTimedOut` / `FirstLoginDismissed` and `ReauthTimedOut` / `ReauthDismissed`. Events are defined once, in `source/private/Get-ODNagEventTable.ps1`.
 
 Every event includes `stage`, `user`, `computer`, `sid`, and `session`. Status events also include `upn`, `clientRunning`, `syncState`, and `syncDetail`, where `syncDetail` is the raw ODSyncUtil state text.
 
@@ -159,7 +159,7 @@ index=wineventlog SourceName=OneDriveAdoption
 | stats latest(stage) as stage latest(syncState) as syncState latest(_time) as lastSeen by upn
 ```
 
-A Simple XML dashboard is in `Splunk/OneDriveNag.xml`. In Splunk, create a new dashboard, choose **Source** (classic), and paste the file in. It assumes `index=wineventlog` and `SourceName=OneDriveAdoption`; change the **Index** input if yours differs. Panels:
+A Simple XML dashboard is in `splunk/OneDriveNag.xml`. In Splunk, create a new dashboard, choose **Source** (classic), and paste the file in. It assumes `index=wineventlog` and `SourceName=OneDriveAdoption`; change the **Index** input if yours differs. Panels:
 
 - Computers running the task (event 1009), prompt funnel, events over time (without 1009 and 1016, which nearly every run logs), and current state per user.
 - Re-auth, Degraded and Unknown events by `syncDetail`, for tuning `AuthPattern` and checking offline detection.

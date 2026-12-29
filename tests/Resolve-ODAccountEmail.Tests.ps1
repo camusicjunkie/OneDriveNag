@@ -1,9 +1,9 @@
 BeforeAll {
-    $source = Join-Path $PSScriptRoot '..\Source'
-    . (Join-Path $source 'Private\Find-ODDirectoryUser.ps1')
-    . (Join-Path $source 'Private\Write-ODNagEvent.ps1')
-    . (Join-Path $source 'Public\New-ODNagLogger.ps1')
-    . (Join-Path $source 'Private\Resolve-ODAccountEmail.ps1')
+    $source = Join-Path $PSScriptRoot '..\source'
+    . (Join-Path $source 'private\Find-ODDirectoryUser.ps1')
+    . (Join-Path $source 'private\Write-ODNagEvent.ps1')
+    . (Join-Path $source 'public\New-ODNagLogger.ps1')
+    . (Join-Path $source 'private\Resolve-ODAccountEmail.ps1')
 
     $script:origUser = $env:USERNAME
     $script:logger = New-ODNagLogger -LogSource 'src' -FallbackLogPath 'x.log'

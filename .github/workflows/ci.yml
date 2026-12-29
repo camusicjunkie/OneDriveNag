@@ -14,12 +14,12 @@ jobs:
       - name: Lint
         shell: pwsh
         run: |
-          $r = Invoke-ScriptAnalyzer -Path ./Source -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $r = Invoke-ScriptAnalyzer -Path ./source -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $r | Format-Table RuleName, ScriptName, Line, Message -AutoSize
           if ($r) { exit 1 }
       - name: Test
         shell: pwsh
-        run: Invoke-Pester -Path ./Tests -CI -Output Detailed
+        run: Invoke-Pester -Path ./tests -CI -Output Detailed
       - name: Build
         shell: pwsh
-        run: Build-Module -SourcePath ./Source/build.psd1
+        run: Build-Module -SourcePath ./source/build.psd1

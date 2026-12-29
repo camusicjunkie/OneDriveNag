@@ -1,8 +1,8 @@
 BeforeAll {
-    $source = Join-Path $PSScriptRoot '..\Source'
-    . (Join-Path $source 'Private\Get-ODNagEventTable.ps1')
-    . (Join-Path $source 'Public\New-ODNagLogger.ps1')
-    . (Join-Path $source 'Private\Write-ODNagEvent.ps1')
+    $source = Join-Path $PSScriptRoot '..\source'
+    . (Join-Path $source 'private\Get-ODNagEventTable.ps1')
+    . (Join-Path $source 'public\New-ODNagLogger.ps1')
+    . (Join-Path $source 'private\Write-ODNagEvent.ps1')
     $script:root = Split-Path $PSScriptRoot -Parent
 }
 
@@ -81,7 +81,7 @@ Describe 'Event table' {
     }
 
     It 'contains every literal stage the Splunk dashboard names' {
-        $xml = Get-Content -Raw (Join-Path $root 'Splunk\OneDriveNag.xml')
+        $xml = Get-Content -Raw (Join-Path $root 'splunk\OneDriveNag.xml')
         $named = [regex]::Matches($xml, 'stage\s*(?:!=|=)\s*"(\w+)"|stage\s+IN\s*\(([^)]*)\)') | ForEach-Object {
             if ($_.Groups[1].Success) { $_.Groups[1].Value }
             else { [regex]::Matches($_.Groups[2].Value, '"(\w+)"') | ForEach-Object { $_.Groups[1].Value } }
@@ -96,7 +96,7 @@ Describe 'Event table' {
         }
     }
     It 'names prompt stages with the endings the Splunk dashboard matches' {
-        $xml = Get-Content -Raw (Join-Path $root 'Splunk\OneDriveNag.xml')
+        $xml = Get-Content -Raw (Join-Path $root 'splunk\OneDriveNag.xml')
         foreach ($ending in 'Shown', 'Acted', 'SignedInElsewhere') { $xml | Should -Match ([regex]::Escape("$ending$")) }
         foreach ($kind in 'FirstLogin', 'Reauth') {
             foreach ($ending in 'Shown', 'Acted', 'SignedInElsewhere') {
@@ -119,7 +119,7 @@ Describe 'Event table' {
 
 Describe 'Logger parameters' {
     It 'no function other than New-ODNagLogger takes LogSource or FallbackLogPath' {
-        foreach ($f in Get-ChildItem (Join-Path $root 'Source') -Recurse -Filter *.ps1 | Where-Object Name -NotIn 'New-ODNagLogger.ps1','Register-OneDriveNagSource.ps1','Invoke-OneDriveNag.ps1') {
+        foreach ($f in Get-ChildItem (Join-Path $root 'source') -Recurse -Filter *.ps1 | Where-Object Name -NotIn 'New-ODNagLogger.ps1','Register-OneDriveNagSource.ps1','Invoke-OneDriveNag.ps1') {
             $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
             $names = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.ParameterAst] }, $true).Name.VariablePath.UserPath
             $names | Should -Not -Contain 'LogSource' -Because $f.Name
