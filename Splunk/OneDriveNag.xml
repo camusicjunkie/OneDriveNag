@@ -48,10 +48,24 @@
       </single>
     </panel>
     <panel>
-      <title>Signed in after prompt</title>
+      <title>Users who clicked Sign in now</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Acted$") | stats count]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Acted$") | stats dc(user) as users]]></query>
+          <earliest>$time.earliest$</earliest>
+          <latest>$time.latest$</latest>
+        </search>
+      </single>
+    </panel>
+    <panel>
+      <title>Healthy after clicking</title>
+      <single>
+        <search>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
+| eval clicked=if(match(stage,"Acted$"),_time,null()), healthy=if(syncState="Healthy",_time,null())
+| stats min(clicked) as clicked max(healthy) as healthy by user
+| where healthy>clicked
+| stats count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -61,7 +75,7 @@
       <title>Users needing attention</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) AND stage!="RunFailed" | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$") | stats count]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) AND NOT stage IN ("RunFailed","SyncDiagnostics") | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$") | stats count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -93,7 +107,7 @@
       <title>Events over time</title>
       <chart>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where stage!="RunStarted" | timechart span=1d count by stage]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where NOT stage IN ("RunStarted","SyncDiagnostics") | timechart span=1d count by stage]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -109,7 +123,7 @@
       <table>
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
-| where isnotnull(upn) AND stage!="RunFailed"
+| where isnotnull(upn) AND NOT stage IN ("RunFailed","SyncDiagnostics")
 | stats latest(stage) as stage latest(syncState) as syncState latest(_time) as lastSeen by upn
 | eval lastSeen=strftime(lastSeen,"%F %T")
 | sort stage]]></query>
@@ -166,6 +180,25 @@
 | stats count dc(computer) as computers latest(_time) as lastSeen by stage, error
 | eval lastSeen=strftime(lastSeen,"%F %T")
 | sort - count]]></query>
+          <earliest>$time.earliest$</earliest>
+          <latest>$time.latest$</latest>
+        </search>
+        <option name="count">15</option>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Possible sync problems (latest report per user and computer)</title>
+      <table>
+        <search>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
+| where stage="SyncDiagnostics"
+| stats latest(logStatus) as logStatus latest(numFileFailedUploads) as failedUploads latest(numUploadErrorsReported) as uploadErrors latest(syncStallDetected) as stalled latest(FilesToUpload) as waiting latest(logAgeMinutes) as logAgeMinutes latest(_time) as lastSeen by upn, computer
+| where logStatus!="Read" OR failedUploads>0 OR uploadErrors>0 OR stalled>0 OR logAgeMinutes>1440
+| eval lastSeen=strftime(lastSeen,"%F %T")
+| sort - failedUploads]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>

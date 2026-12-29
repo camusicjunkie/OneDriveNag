@@ -75,4 +75,18 @@ Describe 'Get-ODHealthState' {
         Mock Invoke-ODSyncUtil { [pscustomobject]@{ Output = $json; ExitCode = 0 } }
         (Get-ODHealthState -ExePath 'x.exe').State | Should -Be 'Healthy'
     }
+
+    It 'returns <Want> for state <Number> "<Text>" labelled "<Label>"' -ForEach @(
+        @{ Number = 4; Text = 'Offline'; Label = 'OneDrive'; Want = 'Degraded'; Offline = $false }
+        @{ Number = 4; Text = 'Offline'; Label = 'Sign in required'; Want = 'NeedsReauth'; Offline = $false }
+        @{ Number = 4; Text = 'Offline'; Label = 'Offline'; Want = 'Unknown'; Offline = $true }
+        @{ Number = 5; Text = 'Unknown (5)'; Label = 'Offline'; Want = 'Unknown'; Offline = $true }
+        @{ Number = 0; Text = 'Synced'; Label = 'OneDrive'; Want = 'Healthy'; Offline = $false }
+    ) {
+        $json = ConvertTo-RootJson (New-Root 'Business1' $Number $Text $Label)
+        Mock Invoke-ODSyncUtil { [pscustomobject]@{ Output = $json; ExitCode = 0 } }
+        $health = Get-ODHealthState -ExePath 'x.exe'
+        $health.State | Should -Be $Want
+        $health.Offline | Should -Be $Offline
+    }
 }

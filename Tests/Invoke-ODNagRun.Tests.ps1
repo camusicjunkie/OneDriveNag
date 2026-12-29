@@ -3,7 +3,7 @@ BeforeAll {
     foreach ($file in 'Private\Get-ODPromptProfile', 'Private\Get-ODClientPath', 'Private\Test-ODClientRunning',
         'Private\Invoke-ODSyncUtil', 'Private\Find-ODDirectoryUser', 'Private\Invoke-ODNagPrompt',
         'Private\Show-ODNagDialog', 'Private\Get-ODAccount', 'Private\Resolve-ODAccountEmail',
-        'Private\Get-ODHealthState', 'Private\Test-ODSignInReachable', 'Private\Resolve-ODHealthState', 'Private\Get-ODNagDecision', 'Private\Get-ODPromptResult',
+        'Private\Get-ODHealthState', 'Private\Get-ODSyncDiagnostic', 'Private\Test-ODSignInReachable', 'Private\Resolve-ODHealthState', 'Private\Get-ODNagDecision', 'Private\Get-ODPromptResult',
         'Private\Start-ODClient', 'Private\Write-ODNagEvent', 'Public\New-ODNagLogger', 'Public\Invoke-ODNagRun') {
         . (Join-Path $source "$file.ps1")
     }
@@ -32,6 +32,7 @@ Describe 'Invoke-ODNagRun' {
         $script:states = @('Healthy')    # health state, one entry per ODSyncUtil call; the last repeats
         $script:stateIndex = 0
         $script:action = 'Later'
+        $script:diagnostics = ''
 
         Mock Write-ODNagEvent { $script:events.Add([pscustomobject]@{ Event = $Event; Data = $Data; Context = $Logger.Context.Clone() }) }
         Mock Test-ODClientRunning { $script:clientRunning }
@@ -54,7 +55,7 @@ Describe 'Invoke-ODNagRun' {
         $script:run = {
             Invoke-ODNagRun -Logger (New-ODNagLogger -LogSource 'T' -FallbackLogPath 'x.log') -ModuleRoot 'C:\mod' `
                 -AccountKeyPath 'HKCU:\x' -ExpectedTenantId '' -HealthMarkerPath $script:marker `
-                -ClientWaitSeconds 10 -PromptTimeoutMinutes 5 -SignInUri 'https://signin.example'
+                -ClientWaitSeconds 10 -PromptTimeoutMinutes 5 -SignInUri 'https://signin.example' -SyncDiagnosticsPath $script:diagnostics
         }
     }
 
@@ -245,5 +246,36 @@ Describe 'Invoke-ODNagRun' {
 
         @($events.Event) | Should -Be @('RunStarted', 'StatusUnknown')
         Should -Invoke Show-ODNagDialog -Times 0 -Exactly
+    }
+
+    It 'logs SyncDiagnostics with the sync state before the decision, for a healthy run with nothing else to log' {
+        $script:diagnostics = Join-Path $TestDrive 'SyncDiagnostics.log'
+        'numFileFailedUploads = 2' | Set-Content $script:diagnostics
+        $null = New-Item -ItemType File -Path $script:marker
+
+        & $script:run
+
+        @($events.Event) | Should -Be @('RunStarted', 'SyncDiagnostics')
+        $events[-1].Data['numFileFailedUploads'] | Should -Be 2
+        $events[-1].Context['syncState'] | Should -Be 'Healthy'
+    }
+
+    It 'still prompts when the diagnostics log is missing' {
+        $script:diagnostics = Join-Path $TestDrive 'no-such.log'
+        $script:states = @('NeedsReauth')
+
+        & $script:run
+
+        @($events.Event) | Should -Be @('RunStarted', 'SyncDiagnostics', 'ReauthShown', 'ReauthDeferred')
+        $events[1].Data['logStatus'] | Should -Be 'Missing'
+    }
+
+    It 'logs no SyncDiagnostics when the client is not running' {
+        $script:diagnostics = Join-Path $TestDrive 'SyncDiagnostics.log'
+        $script:clientRunning = $false
+
+        & $script:run
+
+        @($events.Event) | Should -Be @('RunStarted', 'StatusUnknown')
     }
 }

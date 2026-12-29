@@ -111,10 +111,11 @@ try {
     }
 
     $healthMarker = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'OneDriveAdoption\healthy.flag'
+    $syncDiagnostics = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'Microsoft\OneDrive\logs\Business1\SyncDiagnostics.log'
 
     try {
         Invoke-ODNagRun -Logger $logger -ModuleRoot $ModuleRoot -AccountKeyPath $AccountKeyPath `
-            -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker -SignInUri $SignInUri `
+            -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker -SignInUri $SignInUri -SyncDiagnosticsPath $syncDiagnostics `
             -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes
     }
     catch {

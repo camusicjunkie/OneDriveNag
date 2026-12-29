@@ -8,6 +8,8 @@ function Get-ODHealthState {
         Unknown, then Healthy. A non-zero exit is Unknown; exit 0 with no roots is NotSignedIn.
         Detail carries service name, numeric CurrentState and the text fields per root into
         telemetry so you can confirm in Splunk which values your OneDrive build emits.
+        ODSyncUtil calls state 4 "Offline", but an offline client reports 5, so its names are out of
+        step and 4 is taken as a warning: Degraded. A root labelled "Offline" is Unknown whatever its number.
         Offline is $true when the state is Unknown because a root's label says "Offline". That can be
         an expired sign-in or a lost connection; Resolve-ODHealthState tells them apart.
     #>
@@ -55,7 +57,8 @@ function Get-ODHealthState {
         $text = "$($root.CurrentStateString) $($root.Label)"
         $rootState = if ($text -match $AuthPattern) { 'NeedsReauth' }
         elseif ($text -match $DegradedPattern) { 'Degraded' }
-        elseif ($text -match $UnknownPattern) { 'Unknown' }
+        elseif ($text -match $UnknownPattern -or "$($root.Label)".Trim() -eq 'Offline') { 'Unknown' }
+        elseif ("$($root.CurrentState)" -eq '4') { 'Degraded' }
         else { 'Healthy' }
         if ($rank[$rootState] -gt $rank[$state]) { $state = $rootState }
 

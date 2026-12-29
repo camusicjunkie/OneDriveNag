@@ -33,6 +33,9 @@ function Invoke-ODNagRun {
         # OpenID configuration address of the sign-in service; empty never prompts for an offline client
         [string] $SignInUri = '',
 
+        # OneDrive's SyncDiagnostics.log, reported as event 1016 while the client runs; empty skips it
+        [string] $SyncDiagnosticsPath = '',
+
         # Seconds to wait for OneDrive.exe to start before evaluating its state
         [int] $ClientWaitSeconds = 120,
 
@@ -61,6 +64,9 @@ function Invoke-ODNagRun {
             $healthState = $health.State
             $Logger.Context['syncState'] = $health.State
             $Logger.Context['syncDetail'] = $health.Detail
+            if ($SyncDiagnosticsPath) {
+                Write-ODNagEvent -Logger $Logger -Event 'SyncDiagnostics' -Data (Get-ODSyncDiagnostic -Path $SyncDiagnosticsPath)
+            }
         }
         elseif ($account.Configured) {
             $Logger.Context['syncState'] = 'Unknown'
