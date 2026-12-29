@@ -158,9 +158,10 @@ index=wineventlog SourceName=OneDriveAdoption
 
 A Simple XML dashboard is in `Splunk/OneDriveNag.xml`. In Splunk, create a new dashboard, choose **Source** (classic), and paste the file in. It assumes `index=wineventlog` and `SourceName=OneDriveAdoption`; change the **Index** input if yours differs. Panels:
 
-- Prompt funnel, events over time, and current state per user.
-- Degraded and Unknown events by `syncDetail`, for tuning `AuthPattern`.
+- Computers running the task (event 1009), prompt funnel, events over time (without 1009, which every run logs), and current state per user.
+- Re-auth, Degraded and Unknown events by `syncDetail`, for tuning `AuthPattern` and checking offline detection.
 - Machines where a prompt was shown with no outcome logged, which points to a run that was stopped or failed while the prompt was open.
+- Failures (events 1012, 1013 and 1015) by error.
 
 ## Pilot checklist
 

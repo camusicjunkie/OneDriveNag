@@ -28,6 +28,16 @@
       </single>
     </panel>
     <panel>
+      <title>Computers running the task</title>
+      <single>
+        <search>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where stage="RunStarted" | stats dc(computer) as computers]]></query>
+          <earliest>$time.earliest$</earliest>
+          <latest>$time.latest$</latest>
+        </search>
+      </single>
+    </panel>
+    <panel>
       <title>Prompts shown</title>
       <single>
         <search>
@@ -83,7 +93,7 @@
       <title>Events over time</title>
       <chart>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | timechart span=1d count by stage]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where stage!="RunStarted" | timechart span=1d count by stage]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -113,11 +123,11 @@
 
   <row>
     <panel>
-      <title>Degraded and Unknown, by sync detail</title>
+      <title>Re-auth, Degraded and Unknown, by sync detail</title>
       <table>
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
-| where stage IN ("Degraded","StatusUnknown")
+| where stage IN ("ReauthShown","Degraded","StatusUnknown")
 | stats count dc(upn) as users by stage, syncDetail
 | sort - count]]></query>
           <earliest>$time.earliest$</earliest>
@@ -137,6 +147,25 @@
 | where shown>outcomes
 | eval lastShown=strftime(lastShown,"%F %T")
 | sort - shown]]></query>
+          <earliest>$time.earliest$</earliest>
+          <latest>$time.latest$</latest>
+        </search>
+        <option name="count">15</option>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Failures</title>
+      <table>
+        <search>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
+| where stage IN ("RunFailed","ClientNotFound","EmailLookupFailed")
+| fillnull value="-" error
+| stats count dc(computer) as computers latest(_time) as lastSeen by stage, error
+| eval lastSeen=strftime(lastSeen,"%F %T")
+| sort - count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>

@@ -48,6 +48,12 @@ function Show-ODNagDialog {
     # Topmost in the XAML brings the prompt in front once; drop it after that so the prompt
     # doesn't stay pinned above OneDrive's own sign-in window
     $window.Add_ContentRendered({ $null = $window.Activate(); $window.Topmost = $false })
+    # The clipboard can be locked by another program; the button then says to try again
+    $copyButton = $window.FindName('CopyButton')
+    $copyButton.Add_Click({
+            try { Set-Clipboard -Value $UserEmail -ErrorAction Stop; $copyButton.Content = 'Copied' }
+            catch { $copyButton.Content = 'Try again' }
+        })
     ($window.FindName('SignInButton')).Add_Click({ $window.Tag = 'SignIn'; $window.Close() })
     ($window.FindName('LaterButton')).Add_Click({ $window.Tag = 'Later'; $window.Close() })
 

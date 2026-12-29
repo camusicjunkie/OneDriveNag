@@ -43,10 +43,20 @@
       <StackPanel Grid.Row="1" Margin="24,20">
         <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="#FFE5E9F0" FontSize="14" LineHeight="20"/>
         <Border Margin="0,16,0,0" CornerRadius="6" Background="#FF232833" Padding="12,10">
-          <StackPanel>
-            <TextBlock Text="Sign in as" Foreground="#FF8A93A2" FontSize="11"/>
-            <TextBlock x:Name="EmailText" Foreground="White" FontSize="15" FontWeight="SemiBold"/>
-          </StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="Sign in as" Foreground="#FF8A93A2" FontSize="11"/>
+              <TextBlock x:Name="EmailText" Foreground="White" FontSize="15" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Button x:Name="CopyButton" Grid.Column="1" Content="Copy" ToolTip="Copy the email address"
+                    Height="30" Width="76" Margin="12,0,0,0" VerticalAlignment="Center"
+                    Background="#FF2E3440" Foreground="#FFE5E9F0"/>
+          </Grid>
         </Border>
       </StackPanel>
 
