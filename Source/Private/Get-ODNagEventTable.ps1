@@ -35,6 +35,7 @@ function Get-ODNagEventTable {
     & $define 'EmailLookupFailed' 1012 'Warning'
     & $define 'ClientNotFound' 1013 'Error'
     & $define 'RunFailed' 1015 'Error'
+    & $define 'SyncDiagnostics' 1016
 
     $table
 }

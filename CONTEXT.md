@@ -20,14 +20,14 @@ The classification of a configured account's sync status. It decides whether to 
 | `Healthy` | Sync roots reported and no auth or problem text. | No | 1003, once per recovery (see **Marker**) |
 | `NeedsReauth` | State text matches `AuthPattern`, or the client stays offline while the sign-in service is reachable: the token expired. | Yes, `Reauth` | 1005 and its outcome events |
 | `NotSignedIn` | ODSyncUtil reports no sync roots. | Yes, `Reauth` | 1005 and its outcome events |
-| `Degraded` | State text matches `DegradedPattern` (error, paused, blocked, full). Signing in won't fix it. | No | 1011 (warning) |
+| `Degraded` | State text matches `DegradedPattern` (error, paused, blocked, full), or the state number is 4, taken as a warning. Signing in won't fix it. | No | 1011 (warning) |
 | `Unknown` | No reliable status: the client is not running, ODSyncUtil is unavailable, the client reports a closed state, or it is offline and the sign-in service is unreachable. | No | 1010 |
 
 **Marker**:
 The file `%LOCALAPPDATA%\OneDriveAdoption\healthy.flag`. It makes event 1003 log once per recovery rather than on every run. A `Healthy` run with no marker logs 1003 and creates it. A `NeedsReauth`, `NotSignedIn` or `Degraded` run deletes it, so the next `Healthy` run logs the recovery. `Unknown` leaves it alone.
 
 **Nag decision**:
-What one run logs, shows and launches, given the account, the client and the health state. Event 1009 comes before the decision on every run and isn't listed here.
+What one run logs, shows and launches, given the account, the client and the health state. Events 1009 (every run) and 1016 (sync counters, when an account is configured and the client is running) come before the decision and aren't listed here.
 
 | Situation | Logs | Shows | Launches |
 |---|---|---|---|
