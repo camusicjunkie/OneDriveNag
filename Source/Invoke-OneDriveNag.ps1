@@ -32,6 +32,9 @@ param(
     # Optional Entra tenant GUID for a strict account match
     [string] $ExpectedTenantId = '',
 
+    # Sign-in service checked when OneDrive is offline (US Government cloud); empty never prompts for an offline client
+    [string] $SignInUri = 'https://login.microsoftonline.us/common/v2.0/.well-known/openid-configuration',
+
     # Registry key for the OneDrive Business sync account
     [string] $AccountKeyPath = 'HKCU:\Software\Microsoft\OneDrive\Accounts\Business1',
 
@@ -111,7 +114,7 @@ try {
 
     try {
         Invoke-ODNagRun -Logger $logger -ModuleRoot $ModuleRoot -AccountKeyPath $AccountKeyPath `
-            -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker `
+            -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker -SignInUri $SignInUri `
             -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes
     }
     catch {

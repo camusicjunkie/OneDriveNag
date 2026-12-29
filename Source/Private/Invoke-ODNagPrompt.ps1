@@ -54,7 +54,9 @@ function Invoke-ODNagPrompt {
         @{ AccountConfigured = [bool](Get-ODAccount -AccountKeyPath $AccountKeyPath -ExpectedTenantId $ExpectedTenantId).Configured }
     }
     else {
-        @{ HealthState = (Get-ODHealthState -ExePath $SyncUtilPath).State }
+        # Still offline means still not signed in: the Run already ruled out a lost connection
+        $health = Get-ODHealthState -ExePath $SyncUtilPath
+        @{ HealthState = if ($health.Offline) { 'NeedsReauth' } else { $health.State } }
     }
 
     $result = Get-ODPromptResult -Action $action -Kind $Kind @recheck

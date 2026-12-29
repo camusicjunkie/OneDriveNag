@@ -30,6 +30,9 @@ function Invoke-ODNagRun {
         [Parameter(Mandatory)]
         [string] $HealthMarkerPath,
 
+        # OpenID configuration address of the sign-in service; empty never prompts for an offline client
+        [string] $SignInUri = '',
+
         # Seconds to wait for OneDrive.exe to start before evaluating its state
         [int] $ClientWaitSeconds = 120,
 
@@ -54,7 +57,7 @@ function Invoke-ODNagRun {
         # Read the health state only when it can matter: an account is configured and the client is running
         $healthState = 'Unknown'
         if ($account.Configured -and $clientRunning) {
-            $health = Get-ODHealthState -ExePath $syncUtilPath
+            $health = Resolve-ODHealthState -ExePath $syncUtilPath -SignInUri $SignInUri
             $healthState = $health.State
             $Logger.Context['syncState'] = $health.State
             $Logger.Context['syncDetail'] = $health.Detail

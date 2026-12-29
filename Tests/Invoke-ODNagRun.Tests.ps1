@@ -3,7 +3,7 @@ BeforeAll {
     foreach ($file in 'Private\Get-ODPromptProfile', 'Private\Get-ODClientPath', 'Private\Test-ODClientRunning',
         'Private\Invoke-ODSyncUtil', 'Private\Find-ODDirectoryUser', 'Private\Invoke-ODNagPrompt',
         'Private\Show-ODNagDialog', 'Private\Get-ODAccount', 'Private\Resolve-ODAccountEmail',
-        'Private\Get-ODHealthState', 'Private\Get-ODNagDecision', 'Private\Get-ODPromptResult',
+        'Private\Get-ODHealthState', 'Private\Test-ODSignInReachable', 'Private\Resolve-ODHealthState', 'Private\Get-ODNagDecision', 'Private\Get-ODPromptResult',
         'Private\Start-ODClient', 'Private\Write-ODNagEvent', 'Public\New-ODNagLogger', 'Public\Invoke-ODNagRun') {
         . (Join-Path $source "$file.ps1")
     }
@@ -15,6 +15,7 @@ BeforeAll {
         NotSignedIn = @{ ExitCode = 0; Output = '[]' }
         Degraded    = @{ ExitCode = 0; Output = '[{"ServiceName":"s","CurrentState":4,"CurrentStateString":"Error","Label":"OneDrive"}]' }
         Unknown     = @{ ExitCode = 1; Output = '' }
+        Offline     = @{ ExitCode = 0; Output = '[{"ServiceName":"s","CurrentState":5,"CurrentStateString":"Unknown (5)","Label":"Offline"}]' }
     }
 }
 
@@ -53,7 +54,7 @@ Describe 'Invoke-ODNagRun' {
         $script:run = {
             Invoke-ODNagRun -Logger (New-ODNagLogger -LogSource 'T' -FallbackLogPath 'x.log') -ModuleRoot 'C:\mod' `
                 -AccountKeyPath 'HKCU:\x' -ExpectedTenantId '' -HealthMarkerPath $script:marker `
-                -ClientWaitSeconds 10 -PromptTimeoutMinutes 5
+                -ClientWaitSeconds 10 -PromptTimeoutMinutes 5 -SignInUri 'https://signin.example'
         }
     }
 
@@ -222,5 +223,27 @@ Describe 'Invoke-ODNagRun' {
 
         @($events.Event) | Should -Be @('RunStarted', 'RunFailed')
         $events[-1].Data['error'] | Should -Be 'boom'
+    }
+
+    It 'prompts and restarts the client when it stays offline and the sign-in service is reachable' {
+        $script:states = @('Offline')
+        $script:action = 'SignIn'
+        Mock Test-ODSignInReachable { $true }
+
+        & $script:run
+
+        @($events.Event) | Should -Be @('RunStarted', 'ReauthShown', 'ReauthActed')
+        @($launches) | Should -Be @('/shutdown', 'start')
+        $events[1].Context['syncState'] | Should -Be 'NeedsReauth'
+    }
+
+    It 'does not prompt when the client is offline and the sign-in service is unreachable' {
+        $script:states = @('Offline')
+        Mock Test-ODSignInReachable { $false }
+
+        & $script:run
+
+        @($events.Event) | Should -Be @('RunStarted', 'StatusUnknown')
+        Should -Invoke Show-ODNagDialog -Times 0 -Exactly
     }
 }

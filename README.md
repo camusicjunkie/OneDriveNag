@@ -44,11 +44,13 @@ The module now exports only `Invoke-ODNagRun` and `New-ODNagLogger`. These funct
 1. Each run holds a per-session mutex, so repeat triggers can't stack dialogs. It logs event 1009 as it starts, so a healthy run still leaves a trace.
 2. It waits up to 2 minutes for `OneDrive.exe` to start. A client that hasn't started yet would otherwise look signed out.
 3. If no OneDrive Business account is configured, it shows the **first-login** prompt.
-4. If an account is configured, it runs `ODSyncUtil.exe` and classifies the result:
+4. If an account is configured, it runs `ODSyncUtil.exe -q` (`-q` skips the quota lookup, which can crash the tool) and classifies the result:
    - **Healthy:** logged once each time the account recovers; no prompt.
    - **NeedsReauth** or **NotSignedIn:** shows the **re-auth** prompt.
    - **Degraded** (paused, blocked, full, error): logged; no prompt, because signing in won't fix it.
    - **Unknown** (client not running, a closed client reporting "Start OneDrive", or ODSyncUtil unavailable): logged; no prompt.
+   - **Offline:** OneDrive reports an expired sign-in and a lost connection the same way. The script waits 60 seconds and checks again. If OneDrive is still offline but the sign-in service (`-SignInUri`) is reachable, it counts as **NeedsReauth**. If not, it counts as **Unknown**.
+
    The script only gathers these facts and carries out the result. `Get-ODNagDecision` makes the choice: what to log, which prompt to show, and whether to set, clear or keep the healthy marker. The marker is cleared on NeedsReauth, NotSignedIn and Degraded, and left alone on Unknown.
 5. When the prompt closes, the state is checked again and `Get-ODPromptResult` decides what follows. A re-auth prompt is acted on only if the state is still NeedsReauth or NotSignedIn, and a first-login prompt only if no account is configured yet. If the user signed in through OneDrive's own window while the prompt was open (any other result), the button they clicked is ignored, event 1014 is logged with the action and sync state, and nothing is launched.
 6. Otherwise, if the user clicked **Sign in**, OneDrive is started. For re-auth it is restarted first, so it re-checks its token. Later, timed out and dismissed launch nothing.
@@ -70,6 +72,7 @@ If the script can't start (the module is missing, unreadable or blocked), it wri
 | `-ClientWaitSeconds` | `120` | How long to wait for `OneDrive.exe` before checking state. |
 | `-PromptTimeoutMinutes` | `30` | How long an unanswered prompt stays open. |
 | `-ExpectedTenantId` | Empty | Entra tenant GUID the account must match. Empty skips the check. |
+| `-SignInUri` | `https://login.microsoftonline.us/common/v2.0/.well-known/openid-configuration` | Checked when OneDrive is offline, through the user's proxy settings. The default is the US Government cloud; commercial tenants use `login.microsoftonline.com`. Empty never prompts for an offline client. |
 | `-AccountKeyPath` | `HKCU:\Software\Microsoft\OneDrive\Accounts\Business1` | Registry key for the OneDrive Business account. |
 | `-LogSource` | `OneDriveAdoption` | Application log source. Must match the registered source. |
 | `-FallbackLogPath` | `%LOCALAPPDATA%\OneDriveAdoption\nag.log` | File used when the event source isn't registered. |
@@ -131,7 +134,7 @@ All events use source `OneDriveAdoption` in the Application log. The message is 
 | 1005 / 1006 / 1007 / 1008 | Re-auth prompt shown / acted / deferred / timed out or dismissed |
 | 1003 | Healthy (logged once each time the account recovers) |
 | 1009 | Run started. Logged by every run, before anything else, without `upn` |
-| 1010 | Unknown: client not running, or ODSyncUtil unavailable; no prompt |
+| 1010 | Unknown: client not running, client offline with the sign-in service unreachable, or ODSyncUtil unavailable; no prompt |
 | 1011 | Degraded: a problem signing in won't fix; no prompt |
 | 1012 | AD email lookup failed; the logon name was used instead (warning) |
 | 1013 | `OneDrive.exe` not found when starting the client (error) |
@@ -163,5 +166,6 @@ A Simple XML dashboard is in `Splunk/OneDriveNag.xml`. In Splunk, create a new d
 
 - [ ] **Tune `AuthPattern`.** The default is `signed.?out|sign.?in (required|needed)|auth|credential`, matched per root against `CurrentStateString` and `Label` only (a bare "Signed in" label is healthy). `UnknownPattern` (default `Unknown \(\d+\)|Start OneDrive`) catches a closed client. Run the pilot for a week, then check what `syncDetail` actually says when a token has expired. Don't trust the NeedsReauth match until then. Degraded and Unknown events show where the classifier is guessing.
 - [ ] **Check the re-check after re-auth.** Right after a sign-in, ODSyncUtil may still report the old auth state, so the check after the prompt misses it and "Sign in now" restarts OneDrive anyway. If 1006 events are often followed shortly by 1003 for the same user, add a short delay before the check.
+- [ ] **Check offline detection.** An expired sign-in should log 1005 with `syncDetail` ending in `(offline, sign-in service reachable)`. If those users log 1010 with `not reachable` instead, the check is being blocked, for example by a proxy that needs its own sign-in.
 - [ ] **Confirm `Start-ODClient -Restart`.** Check that it brings up the sign-in window for an expired token on your OneDrive build.
 - [ ] **Confirm FullLanguage mode.** Check that your WDAC/AppLocker policy runs the signed scripts in FullLanguage mode. If they drop to Constrained Language, you'll see no events at all from that user, and a `StartupFailed` record in their `nag.log`.

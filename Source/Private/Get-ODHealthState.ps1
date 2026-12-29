@@ -8,6 +8,8 @@ function Get-ODHealthState {
         Unknown, then Healthy. A non-zero exit is Unknown; exit 0 with no roots is NotSignedIn.
         Detail carries service name, numeric CurrentState and the text fields per root into
         telemetry so you can confirm in Splunk which values your OneDrive build emits.
+        Offline is $true when the state is Unknown because a root's label says "Offline". That can be
+        an expired sign-in or a lost connection; Resolve-ODHealthState tells them apart.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -29,7 +31,7 @@ function Get-ODHealthState {
     $run = Invoke-ODSyncUtil -ExePath $ExePath
 
     if ($run.ExitCode -ne 0) {
-        return [pscustomobject]@{ State = 'Unknown'; Detail = "ODSyncUtil exit code $($run.ExitCode)" }
+        return [pscustomobject]@{ State = 'Unknown'; Detail = "ODSyncUtil exit code $($run.ExitCode)"; Offline = $false }
     }
 
     $roots = @()
@@ -39,12 +41,12 @@ function Get-ODHealthState {
             $roots = @(($run.Output | ConvertFrom-Json))
         }
         catch {
-            return [pscustomobject]@{ State = 'Unknown'; Detail = "Unparseable ODSyncUtil output: $($_.Exception.Message)" }
+            return [pscustomobject]@{ State = 'Unknown'; Detail = "Unparseable ODSyncUtil output: $($_.Exception.Message)"; Offline = $false }
         }
     }
 
     if ($roots.Count -eq 0) {
-        return [pscustomobject]@{ State = 'NotSignedIn'; Detail = 'No sync roots reported' }
+        return [pscustomobject]@{ State = 'NotSignedIn'; Detail = 'No sync roots reported'; Offline = $false }
     }
 
     $rank = @{ Healthy = 0; Unknown = 1; Degraded = 2; NeedsReauth = 3 }
@@ -63,5 +65,7 @@ function Get-ODHealthState {
     $detail = $parts -join '; '
     if ($detail.Length -gt 500) { $detail = $detail.Substring(0, 500) }
 
-    return [pscustomobject]@{ State = $state; Detail = $detail }
+    $offline = $state -eq 'Unknown' -and @($roots | Where-Object { "$($_.Label)".Trim() -eq 'Offline' }).Count -gt 0
+
+    return [pscustomobject]@{ State = $state; Detail = $detail; Offline = $offline }
 }
