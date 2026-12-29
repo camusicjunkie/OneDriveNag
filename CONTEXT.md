@@ -18,10 +18,10 @@ The classification of a configured account's sync status. It decides whether to 
 | Health state | Meaning | Prompts | Logs |
 |---|---|---|---|
 | `Healthy` | Sync roots reported and no auth or problem text. | No | 1003, once per recovery (see **Marker**) |
-| `NeedsReauth` | State text matches `AuthPattern`: the token expired. | Yes, `Reauth` | 1005 and its outcome events |
+| `NeedsReauth` | State text matches `AuthPattern`, or the client stays offline while the sign-in service is reachable: the token expired. | Yes, `Reauth` | 1005 and its outcome events |
 | `NotSignedIn` | ODSyncUtil reports no sync roots. | Yes, `Reauth` | 1005 and its outcome events |
 | `Degraded` | State text matches `DegradedPattern` (error, paused, blocked, full). Signing in won't fix it. | No | 1011 (warning) |
-| `Unknown` | No reliable status: the client is not running, ODSyncUtil is unavailable, or the client reports a closed state. | No | 1010 |
+| `Unknown` | No reliable status: the client is not running, ODSyncUtil is unavailable, the client reports a closed state, or it is offline and the sign-in service is unreachable. | No | 1010 |
 
 **Marker**:
 The file `%LOCALAPPDATA%\OneDriveAdoption\healthy.flag`. It makes event 1003 log once per recovery rather than on every run. A `Healthy` run with no marker logs 1003 and creates it. A `NeedsReauth`, `NotSignedIn` or `Degraded` run deletes it, so the next `Healthy` run logs the recovery. `Unknown` leaves it alone.
@@ -43,3 +43,5 @@ After any prompt closes, the state is checked again. If the user already signed 
 ## Findings
 
 A closed OneDrive client reports one sync root whose state string has the form `Unknown (n)` and whose label is "Start OneDrive". It carries no auth or problem text, so it would pass for `Healthy` if only the patterns were checked. It is classified `Unknown`, not `Healthy`: the client is not syncing, so logging 1003 or setting the marker would be wrong.
+
+A running client whose sign-in has expired can report `Unknown (5)` with the label "Offline", which is also what a lost connection is expected to look like. The label alone can't decide whether to prompt, so `Resolve-ODHealthState` reads the state twice and checks the sign-in service.
