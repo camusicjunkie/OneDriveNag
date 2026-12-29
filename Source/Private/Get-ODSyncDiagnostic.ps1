@@ -24,20 +24,19 @@ function Get-ODSyncDiagnostic {
 
         $lines = @(Get-Content -Path $Path -ErrorAction Stop)
 
-        # The file has both FilesToDownload and filesToDownload, and ConvertFrom-StringData stops on a
-        # repeated name, so keep the first of each. It also reads a backslash as an escape.
-        $pairs = $lines -like '* = *' | Group-Object { $_.Split('=')[0].Trim() } | ForEach-Object { $_.Group[0] }
-        if (-not $pairs) { return @{ logStatus = 'Unrecognised' } }
-        $values = ($pairs -join "`n").Replace('\', '\\') | ConvertFrom-StringData
+        # Converted one line at a time, because a repeated name in one block is an error and the file has
+        # both FilesToDownload and filesToDownload. A backslash is an escape there; no counter has one.
+        $values = $lines -like '* = *' -notlike '*\*' | ConvertFrom-StringData
 
         $result = @{}
         foreach ($name in $counters) {
-            if ($values.ContainsKey($name)) { $result[$name] = $values[$name] -as [long] }
+            $value = $values.$name | Where-Object { $null -ne $_ } | Select-Object -First 1
+            if ($null -ne $value) { $result[$name] = $value -as [long] }
         }
         $result['logStatus'] = if ($result.Count -gt 0) { 'Read' } else { 'Unrecognised' }
 
-        $written = $values['timeUtc'] -as [DateTimeOffset]
-        if ($written) { $result['logAgeMinutes'] = [long]([DateTimeOffset]::UtcNow - $written).TotalMinutes }
+        $written = ($values.timeUtc | Where-Object { $null -ne $_ } | Select-Object -First 1) -as [datetime]
+        if ($written) { $result['logAgeMinutes'] = [long](New-TimeSpan -Start $written -End (Get-Date)).TotalMinutes }
         return $result
     }
     catch { return @{ logStatus = 'Unreadable'; error = $_.Exception.Message } }
