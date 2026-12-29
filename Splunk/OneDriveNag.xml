@@ -41,7 +41,7 @@
       <title>Prompts shown</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Shown$") | stats count]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Shown$$") | stats count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -51,7 +51,7 @@
       <title>Users who clicked Sign in now</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Acted$") | stats dc(user) as users]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where match(stage,"Acted$$") | stats dc(user) as users]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -62,7 +62,7 @@
       <single>
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
-| eval clicked=if(match(stage,"Acted$"),_time,null()), healthy=if(syncState="Healthy",_time,null())
+| eval clicked=if(match(stage,"Acted$$"),_time,null()), healthy=if(syncState="Healthy",_time,null())
 | stats min(clicked) as clicked max(healthy) as healthy by user
 | where healthy>clicked
 | stats count]]></query>
@@ -75,7 +75,7 @@
       <title>Users needing attention</title>
       <single>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) AND NOT stage IN ("RunFailed","SyncDiagnostics") | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$") | stats count]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where isnotnull(upn) AND NOT stage IN ("RunFailed","SyncDiagnostics") | stats latest(stage) as stage by upn | where stage!="Healthy" AND NOT match(stage,"SignedInElsewhere$$") | stats count]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -94,7 +94,7 @@
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
 | where match(stage,"^(FirstLogin|Reauth)")
-| rex field=stage "^(?<prompt>FirstLogin|Reauth)(?<outcome>.+)$"
+| rex field=stage "^(?<prompt>FirstLogin|Reauth)(?<outcome>.+)$$"
 | chart count over prompt by outcome]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
@@ -107,7 +107,7 @@
       <title>Events over time</title>
       <chart>
         <search>
-          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where NOT stage IN ("RunStarted","SyncDiagnostics") | timechart span=1d count by stage]]></query>
+          <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message | where NOT stage IN ("RunStarted","SyncDiagnostics") | timechart span=1d limit=0 count by stage]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>
@@ -156,7 +156,7 @@
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
 | where match(stage,"^(FirstLogin|Reauth)")
-| eval shown=if(match(stage,"Shown$"),1,0), outcome=if(match(stage,"Shown$"),0,1)
+| eval shown=if(match(stage,"Shown$$"),1,0), outcome=if(match(stage,"Shown$$"),0,1)
 | stats sum(shown) as shown sum(outcome) as outcomes latest(_time) as lastShown by computer, user
 | where shown>outcomes
 | eval lastShown=strftime(lastShown,"%F %T")
