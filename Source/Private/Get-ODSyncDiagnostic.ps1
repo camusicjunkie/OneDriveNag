@@ -24,20 +24,20 @@ function Get-ODSyncDiagnostic {
 
         $lines = @(Get-Content -Path $Path -ErrorAction Stop)
 
-        # Keep only the wanted lines, matching case: the file has both FilesToDownload and
-        # filesToDownload, and ConvertFrom-StringData stops on a repeated name
-        $wanted = $lines -cmatch "^\s*($($counters -join '|'))\s*=\s*-?\d+\s*$"
-        if (-not $wanted) { return @{ logStatus = 'Unrecognised' } }
+        # The file has both FilesToDownload and filesToDownload, and ConvertFrom-StringData stops on a
+        # repeated name, so keep the first of each. It also reads a backslash as an escape.
+        $pairs = $lines -like '* = *' | Group-Object { $_.Split('=')[0].Trim() } | ForEach-Object { $_.Group[0] }
+        if (-not $pairs) { return @{ logStatus = 'Unrecognised' } }
+        $values = ($pairs -join "`n").Replace('\', '\\') | ConvertFrom-StringData
 
-        $result = @{ logStatus = 'Read' }
-        $values = $wanted -join "`n" | ConvertFrom-StringData
-        foreach ($name in $values.Keys) { $result[$name] = [long]$values[$name] }
-
-        $written = [DateTimeOffset]::MinValue
-        $utcNow = "$($lines -match '^\s*UtcNow:' | Select-Object -First 1)" -replace '^\s*UtcNow:\s*'
-        if ([DateTimeOffset]::TryParse($utcNow, [cultureinfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$written)) {
-            $result['logAgeMinutes'] = [long][Math]::Round(([DateTimeOffset]::UtcNow - $written).TotalMinutes)
+        $result = @{}
+        foreach ($name in $counters) {
+            if ($values.ContainsKey($name)) { $result[$name] = $values[$name] -as [long] }
         }
+        $result['logStatus'] = if ($result.Count -gt 0) { 'Read' } else { 'Unrecognised' }
+
+        $written = $values['timeUtc'] -as [DateTimeOffset]
+        if ($written) { $result['logAgeMinutes'] = [long]([DateTimeOffset]::UtcNow - $written).TotalMinutes }
         return $result
     }
     catch { return @{ logStatus = 'Unreadable'; error = $_.Exception.Message } }

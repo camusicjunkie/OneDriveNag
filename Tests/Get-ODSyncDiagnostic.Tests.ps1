@@ -12,6 +12,7 @@ SyncProgressState: 16777216
 
 Diagnostic Report
 UtcNow: {0}
+================
 FilesToDownload = 5
 FilesToUpload = 3
 cid = 7ff397bd-b182-4d37-b663-8302c344beb0
@@ -23,8 +24,9 @@ numDownloadErrorsReported = 0
 numUploadErrorsReported = 4
 syncProgressState = 16777216
 syncStallDetected = 0
+timeUtc = {0}
 uptimeSecs = 13770
-username = SECRET
+username = DOMAIN\user-SECRET
 '@
     }
 
@@ -41,7 +43,7 @@ username = SECRET
         $result['logAgeMinutes'] | Should -BeIn 89, 90, 91
     }
 
-    It 'reads FilesToDownload when filesToDownload is there too' {
+    It 'takes the first when the file has both FilesToDownload and filesToDownload' {
         $script:sample -f '2026-12-29T10:00:35.0000000Z' | Set-Content $script:log
         (Get-ODSyncDiagnostic -Path $script:log)['FilesToDownload'] | Should -Be 5
     }
