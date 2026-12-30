@@ -195,10 +195,10 @@
         <search>
           <query><![CDATA[index=$idx$ SourceName=OneDriveAdoption | spath input=Message
 | where stage="SyncDiagnostics"
-| stats latest(logStatus) as logStatus latest(numFileFailedUploads) as failedUploads latest(numUploadErrorsReported) as uploadErrors latest(syncStallDetected) as stalled latest(FilesToUpload) as waiting latest(logAgeMinutes) as logAgeMinutes latest(_time) as lastSeen by upn, computer
-| where logStatus!="Read" OR failedUploads>0 OR uploadErrors>0 OR stalled>0 OR logAgeMinutes>1440
+| stats latest(logStatus) as logStatus latest(numFileFailedUploads) as failedUploads latest(numUploadErrorsReported) as uploadErrors latest(syncStallDetected) as stalled latest(FilesToUpload) as waiting latest(LocalDiskItemNotInCloudCount) as notInCloud latest(syncProblems) as problems latest(diskFilesLocked) as locked latest(diskFilesOverSizeLimit) as tooBig latest(subScopesExceedingQuota) as overQuota latest(reportType) as reportType latest(logAgeMinutes) as logAgeMinutes latest(_time) as lastSeen by upn, computer
+| where logStatus!="Read" OR failedUploads>0 OR uploadErrors>0 OR stalled>0 OR notInCloud>0 OR problems>0 OR tooBig>0 OR overQuota>0 OR logAgeMinutes>1440
 | eval lastSeen=strftime(lastSeen,"%F %T")
-| sort - failedUploads]]></query>
+| sort - notInCloud, failedUploads]]></query>
           <earliest>$time.earliest$</earliest>
           <latest>$time.latest$</latest>
         </search>

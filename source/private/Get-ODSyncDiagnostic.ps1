@@ -5,7 +5,8 @@ function Get-ODSyncDiagnostic {
     .DESCRIPTION
         Microsoft doesn't document this file, so nothing here decides whether to prompt. Only the
         counters listed in the function are returned; the file also holds user, device and tenant
-        details, which are never read out. logStatus is Read, Missing, Unrecognised or Unreadable, so
+        details, and file names, which are never read out. OneDrive writes different reports to this file:
+        Sync Progress and Sync Verification each have counters the other lacks. reportType says which it was. logStatus is Read, Missing, Unrecognised or Unreadable, so
         "no problems" can be told apart from "no data". Never throws.
     #>
     [CmdletBinding()]
@@ -17,7 +18,8 @@ function Get-ODSyncDiagnostic {
     )
 
     $counters = 'syncProgressState', 'FilesToUpload', 'FilesToDownload', 'numFileFailedUploads', 'numFileFailedDownloads',
-        'numUploadErrorsReported', 'numDownloadErrorsReported', 'syncStallDetected', 'uptimeSecs'
+        'numUploadErrorsReported', 'numDownloadErrorsReported', 'syncStallDetected', 'uptimeSecs',
+        'LocalDiskItemNotInCloudCount', 'syncProblems', 'diskFilesLocked', 'diskFilesOverSizeLimit', 'subScopesExceedingQuota'
 
     try {
         if (-not (Test-Path -Path $Path)) { return @{ logStatus = 'Missing' } }
@@ -34,6 +36,9 @@ function Get-ODSyncDiagnostic {
             if ($null -ne $value) { $result[$name] = $value -as [long] }
         }
         $result['logStatus'] = if ($result.Count -gt 0) { 'Read' } else { 'Unrecognised' }
+
+        $title = $lines -like 'Sync Diagnostics - *' | Select-Object -First 1
+        if ($title) { $result['reportType'] = ($title -split ' - ')[1] }
 
         $written = ($values.timeUtc | Where-Object { $null -ne $_ } | Select-Object -First 1) -as [datetime]
         if ($written) { $result['logAgeMinutes'] = [long](New-TimeSpan -Start $written -End (Get-Date)).TotalMinutes }
