@@ -36,6 +36,7 @@ username = DOMAIN\user-SECRET
         $result = Get-ODSyncDiagnostic -Path $script:log
 
         $result['logStatus'] | Should -Be 'Read'
+        $result['reportType'] | Should -Be 'Sync Progress'
         $result['numFileFailedUploads'] | Should -Be 2
         $result['numUploadErrorsReported'] | Should -Be 4
         $result['syncProgressState'] | Should -Be 16777216
@@ -72,5 +73,32 @@ username = DOMAIN\user-SECRET
         $result = Get-ODSyncDiagnostic -Path $script:log
         $result['logStatus'] | Should -Be 'Unreadable'
         $result['error'] | Should -Be 'file locked'
+    }
+
+    It 'reads a verification report, which lists files and repeats syncProblem' {
+        @'
+Sync Diagnostics - Sync Verification
+    - file   'C:\Users\user\OneDrive\SECRET a = b.xlsx', size=1, isOcsi=0
+Diagnostic Report
+LocalDiskItemNotInCloudCount = 3
+diskFilesLocked = 1
+diskFilesOverSizeLimit = 0
+subScopesExceedingQuota = 0
+syncProblems = 2
+timeUtc = 2026-12-30T10:42:54.0000000Z
+0123abcd.allFiles.syncProblems = 9
+syncProblem = SomeProblem: %MountPoint%[0123abcd]\SECRET1.url
+syncProblem = SomeProblem: %MountPoint%[0123abcd]\SECRET2.url
+'@ | Set-Content $script:log
+
+        $result = Get-ODSyncDiagnostic -Path $script:log
+
+        $result['logStatus'] | Should -Be 'Read'
+        $result['reportType'] | Should -Be 'Sync Verification'
+        $result['LocalDiskItemNotInCloudCount'] | Should -Be 3
+        $result['syncProblems'] | Should -Be 2
+        $result['diskFilesLocked'] | Should -Be 1
+        $result.Keys | Should -Not -Contain 'syncStallDetected'
+        $result.Values -join ' ' | Should -Not -Match 'SECRET'
     }
 }

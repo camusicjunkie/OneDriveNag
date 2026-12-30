@@ -142,7 +142,7 @@ All events use source `OneDriveAdoption` in the Application log. The message is 
 | 1013 | `OneDrive.exe` not found when starting the client (error) |
 | 1014 | Signed in through OneDrive's own window while the prompt was open; no action taken. `stage` says which prompt, `action` says how it closed |
 | 1015 | Run failed partway; `error` holds the reason (error) |
-| 1016 | Sync counters from `SyncDiagnostics.log`, logged by every run with an account and a running client. `logStatus` is `Read`, `Missing`, `Unrecognised` or `Unreadable`; `logAgeMinutes` is how old the file's report is |
+| 1016 | Sync counters from `SyncDiagnostics.log`, logged by every run with an account and a running client. `logStatus` is `Read`, `Missing`, `Unrecognised` or `Unreadable`; `logAgeMinutes` is how old the file's report is. `reportType` is the report OneDrive last wrote: `Sync Progress` has stalls and files waiting, `Sync Verification` has files missing from the cloud, locked or too big, so some counters are absent from each event |
 
 Events 1004 and 1008 log two stages each: `FirstLoginTimedOut` / `FirstLoginDismissed` and `ReauthTimedOut` / `ReauthDismissed`. Events are defined once, in `source/private/Get-ODNagEventTable.ps1`.
 
@@ -166,13 +166,13 @@ A Simple XML dashboard is in `splunk/OneDriveNag.xml`. In Splunk, create a new d
 - Machines where a prompt was shown with no outcome logged, which points to a run that was stopped or failed while the prompt was open.
 - Failures (events 1012, 1013 and 1015) by error.
 - Users who clicked **Sign in now**, and how many of them were healthy afterwards.
-- Possible sync problems from event 1016: failed uploads, upload errors, a stall, a report over a day old, or no readable log.
+- Possible sync problems from event 1016: files missing from the cloud, problems OneDrive counted, files too big, no storage left, failed uploads, upload errors, a stall, a report over a day old, or no readable log.
 
 ## Pilot checklist
 
 - [ ] **Tune `AuthPattern`.** The default is `signed.?out|sign.?in (required|needed)|auth|credential`, matched per root against `CurrentStateString` and `Label` only (a bare "Signed in" label is healthy). `UnknownPattern` (default `Unknown \(\d+\)|Start OneDrive`) catches a closed client. Run the pilot for a week, then check what `syncDetail` actually says when a token has expired. Don't trust the NeedsReauth match until then. Degraded and Unknown events show where the classifier is guessing.
 - [ ] **Check the re-check after re-auth.** Right after a sign-in, ODSyncUtil may still report the old auth state, so the check after the prompt misses it and "Sign in now" restarts OneDrive anyway. If 1006 events are often followed shortly by 1003 for the same user, add a short delay before the check.
 - [ ] **Check offline detection.** An expired sign-in should log 1005 with `syncDetail` ending in `(offline, sign-in service reachable)`. If those users log 1010 with `not reachable` instead, the check is being blocked, for example by a proxy that needs its own sign-in.
-- [ ] **Check the sync counters.** Compare event 1016 with a few PCs that really have upload problems, and check whether the counters reset when OneDrive restarts (`uptimeSecs`). Don't alert on them until then.
+- [ ] **Check the sync counters.** Compare event 1016 with a few PCs that really have upload problems, and see how often each `reportType` appears. The upload counters appear to reset when OneDrive restarts, so read them with `uptimeSecs`. Don't alert on any of them until then.
 - [ ] **Confirm `Start-ODClient -Restart`.** Check that it brings up the sign-in window for an expired token on your OneDrive build.
 - [ ] **Confirm FullLanguage mode.** Check that your WDAC/AppLocker policy runs the signed scripts in FullLanguage mode. If they drop to Constrained Language, you'll see no events at all from that user, and a `StartupFailed` record in their `nag.log`.
