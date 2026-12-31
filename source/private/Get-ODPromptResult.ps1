@@ -11,7 +11,7 @@ function Get-ODPromptResult {
 
         Returns an object with:
           Events  Events to log, each with Event (the event table name) and Data (extra fields).
-          Launch  'Start', 'Restart' or 'None'. Only a Reauth SignIn restarts.
+          Launch  'Start', 'Reauth' or 'None'. Reauth opens the sign-in window for an account already set up.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -53,7 +53,7 @@ function Get-ODPromptResult {
     switch ($Action) {
         'SignIn' {
             $result = @{ Event = "${Kind}Acted"; Data = @{} }
-            $launch = if ($Kind -eq 'Reauth') { 'Restart' } else { 'Start' }
+            $launch = if ($Kind -eq 'Reauth') { 'Reauth' } else { 'Start' }
         }
         'Later' {
             $result = @{ Event = "${Kind}Deferred"; Data = @{} }

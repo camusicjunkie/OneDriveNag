@@ -37,7 +37,7 @@ Describe 'Invoke-ODNagRun' {
         Mock Write-ODNagEvent { $script:events.Add([pscustomobject]@{ Event = $Event; Data = $Data; Context = $Logger.Context.Clone() }) }
         Mock Test-ODClientRunning { $script:clientRunning }
         Mock Get-ODClientPath { $script:clientPath }
-        Mock Start-Process { $script:launches.Add($(if ($ArgumentList) { "$ArgumentList" } else { 'start' })) }
+        Mock Start-Process { $script:launches.Add($(if ($ArgumentList) { "$ArgumentList" } elseif ($FilePath -like 'odopen:*') { ($FilePath -split '\?')[0] } else { 'start' })) }
         Mock Start-Sleep {}
         Mock Get-ItemProperty {
             $configured = $script:accounts[[Math]::Min($script:accountIndex, $script:accounts.Count - 1)]
@@ -82,11 +82,11 @@ Describe 'Invoke-ODNagRun' {
     }
 
     It 'logs <Want> for <Kind> when the user chooses <Action>' -ForEach @(
-        @{ Kind = 'FirstLogin'; Action = 'SignIn'; Want = @('FirstLoginShown', 'FirstLoginActed'); Launch = @('start') }
+        @{ Kind = 'FirstLogin'; Action = 'SignIn'; Want = @('FirstLoginShown', 'FirstLoginActed'); Launch = @('odopen://sync') }
         @{ Kind = 'FirstLogin'; Action = 'Later'; Want = @('FirstLoginShown', 'FirstLoginDeferred'); Launch = @() }
         @{ Kind = 'FirstLogin'; Action = 'TimedOut'; Want = @('FirstLoginShown', 'FirstLoginTimedOut'); Launch = @() }
         @{ Kind = 'FirstLogin'; Action = 'Dismissed'; Want = @('FirstLoginShown', 'FirstLoginDismissed'); Launch = @() }
-        @{ Kind = 'Reauth'; Action = 'SignIn'; Want = @('ReauthShown', 'ReauthActed'); Launch = @('/shutdown', 'start') }
+        @{ Kind = 'Reauth'; Action = 'SignIn'; Want = @('ReauthShown', 'ReauthActed'); Launch = @('odopen://launch') }
         @{ Kind = 'Reauth'; Action = 'Later'; Want = @('ReauthShown', 'ReauthDeferred'); Launch = @() }
         @{ Kind = 'Reauth'; Action = 'TimedOut'; Want = @('ReauthShown', 'ReauthTimedOut'); Launch = @() }
         @{ Kind = 'Reauth'; Action = 'Dismissed'; Want = @('ReauthShown', 'ReauthDismissed'); Launch = @() }
@@ -102,7 +102,7 @@ Describe 'Invoke-ODNagRun' {
     }
 
     It 'logs <Want> and launches <Launch> for NotSignedIn when the user chooses <Action>' -ForEach @(
-        @{ Action = 'SignIn'; Want = @('ReauthShown', 'ReauthActed'); Launch = @('/shutdown', 'start') }
+        @{ Action = 'SignIn'; Want = @('ReauthShown', 'ReauthActed'); Launch = @('odopen://launch') }
         @{ Action = 'Later'; Want = @('ReauthShown', 'ReauthDeferred'); Launch = @() }
         @{ Action = 'TimedOut'; Want = @('ReauthShown', 'ReauthTimedOut'); Launch = @() }
         @{ Action = 'Dismissed'; Want = @('ReauthShown', 'ReauthDismissed'); Launch = @() }
@@ -226,7 +226,7 @@ Describe 'Invoke-ODNagRun' {
         $events[-1].Data['error'] | Should -Be 'boom'
     }
 
-    It 'prompts and restarts the client when it stays offline and the sign-in service is reachable' {
+    It 'prompts and opens the sign-in window when it stays offline and the sign-in service is reachable' {
         $script:states = @('Offline')
         $script:action = 'SignIn'
         Mock Test-ODSignInReachable { $true }
@@ -234,7 +234,7 @@ Describe 'Invoke-ODNagRun' {
         & $script:run
 
         @($events.Event) | Should -Be @('RunStarted', 'ReauthShown', 'ReauthActed')
-        @($launches) | Should -Be @('/shutdown', 'start')
+        @($launches) | Should -Be @('odopen://launch')
         $events[1].Context['syncState'] | Should -Be 'NeedsReauth'
     }
 

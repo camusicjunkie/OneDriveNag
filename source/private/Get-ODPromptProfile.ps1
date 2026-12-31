@@ -21,7 +21,7 @@ function Get-ODPromptProfile {
         }
         Reauth     = @{
             Title   = 'Sign back in to OneDrive'
-            Message = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.'
+            Message = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in. If OneDrive says you''re already syncing this account, close that window. Syncing can take a few minutes to start again.'
         }
     }
     $profiles[$Kind]

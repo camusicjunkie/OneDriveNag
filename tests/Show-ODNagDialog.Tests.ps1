@@ -6,7 +6,7 @@ BeforeDiscovery {
 
 Describe 'Show-ODNagDialog' -Skip:$script:noWpf {
     BeforeAll {
-        foreach ($name in 'Get-ODPromptTheme', 'Import-ODNagWindow', 'Show-ODNagDialog') {
+        foreach ($name in 'Get-ODPromptProfile', 'Get-ODPromptTheme', 'Import-ODNagWindow', 'Show-ODNagDialog') {
             . (Join-Path $PSScriptRoot "..\source\private\$name.ps1")
         }
         Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
@@ -39,8 +39,10 @@ Describe 'Show-ODNagDialog' -Skip:$script:noWpf {
                         if ($name -eq 'CopyButton') { $script:seen.Copy = $prompt.FindName('CopyButton').Content }
                     }
                 })
+            $text = @{ Title = 'T'; Message = 'M' }
+            foreach ($key in @($Extra.Keys)) { $text.Remove($key) }
             # The one-minute timeout keeps a failure here from hanging the run
-            Show-ODNagDialog -XamlPath $script:xamlPath -UserEmail 'u@example.com' -Title 'T' -Message 'M' -TimeoutMinutes 1 @Extra
+            Show-ODNagDialog -XamlPath $script:xamlPath -UserEmail 'u@example.com' -TimeoutMinutes 1 @text @Extra
         }
     }
 
@@ -82,6 +84,14 @@ Describe 'Show-ODNagDialog' -Skip:$script:noWpf {
         $script:seen.ShowsName | Should -BeTrue
         $script:seen.Organization | Should -Be 'C O N T O S O   W E S T'
         $script:seen.SpokenName | Should -Be 'Contoso West'
+        $script:seen.NameBottom | Should -BeLessThan $script:seen.ButtonTop
+    }
+
+    It 'fits the whole <Kind> message above the buttons' -ForEach @(@{ Kind = 'FirstLogin' }, @{ Kind = 'Reauth' }) {
+        $promptText = Get-ODPromptProfile -Kind $Kind
+        $null = & $script:click 'LaterButton' ($promptText + @{ OrganizationName = 'Contoso West' })
+
+        $script:seen.ShowsName | Should -BeTrue
         $script:seen.NameBottom | Should -BeLessThan $script:seen.ButtonTop
     }
 }

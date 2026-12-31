@@ -42,7 +42,7 @@ Describe 'Invoke-ODNagPrompt' {
 
     It 'shows the <Kind> text and logs Shown first' -ForEach @(
         @{ Kind = 'FirstLogin'; WantTitle = 'Sign in to OneDrive'; WantMessage = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Your email address will be filled in for you.' }
-        @{ Kind = 'Reauth'; WantTitle = 'Sign back in to OneDrive'; WantMessage = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.' }
+        @{ Kind = 'Reauth'; WantTitle = 'Sign back in to OneDrive'; WantMessage = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in. If OneDrive says you''re already syncing this account, close that window. Syncing can take a few minutes to start again.' }
     ) {
         Invoke-ODNagPrompt -Kind $Kind @common
         Should -Invoke Show-ODNagDialog -Times 1 -Exactly
@@ -82,12 +82,12 @@ Describe 'Invoke-ODNagPrompt' {
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'odopen://sync?useremail=a@b.mil' }
     }
 
-    It 'Reauth Sign in logs Acted and restarts the client' {
+    It 'Reauth Sign in logs Acted and opens the sign-in window without restarting the client' {
         $script:action = 'SignIn'
         Invoke-ODNagPrompt -Kind Reauth @common
         $events | Should -Be @('ReauthShown', 'ReauthActed')
-        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $ArgumentList -eq '/shutdown' }
-        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { -not $ArgumentList }
+        Should -Invoke Start-Process -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'odopen://launch' }
     }
 
     It '<Kind> Sign in with OneDrive.exe missing logs ClientNotFound' -ForEach @(

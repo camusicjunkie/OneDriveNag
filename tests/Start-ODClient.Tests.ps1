@@ -38,22 +38,31 @@ Describe 'Start-ODClient' {
         Should -Invoke Start-Sleep -Times 0 -Exactly -ParameterFilter { $Seconds -eq 30 }
     }
 
-    It '-Restart starts the new instance only after the old process has exited' {
+    It '-Reauth opens the sign-in window and leaves the client running' {
+        Mock Test-ODClientRunning { $true }
+        Start-ODClient -Reauth -UserEmail 'a@b.mil' @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'odopen://launch' }
+    }
+
+    It '-Reauth without the link restarts the client once the old process has exited' {
         $script:calls = 0
         $script:order = [System.Collections.Generic.List[string]]::new()
         Mock Test-ODClientRunning { $script:calls++; $script:calls -le 3 }
         Mock Start-Process {
             $script:order.Add($(if ($ArgumentList -eq '/shutdown') { 'shutdown' } else { 'start' }))
         }
-        Start-ODClient -Restart @log | Should -BeTrue
+        Mock Start-Process { throw 'no application is associated' } -ParameterFilter { $FilePath -like 'odopen:*' }
+        Start-ODClient -Reauth @log | Should -BeTrue
         $script:order -join ',' | Should -Be 'shutdown,start'
         $script:calls | Should -BeGreaterThan 3
     }
 
-    It '-Restart starts anyway after 30 seconds if the old process never exits' {
+    It '-Reauth without the link starts OneDrive.exe after 30 seconds if the old process never exits' {
         Mock Test-ODClientRunning { $true }
-        Start-ODClient -Restart @log | Should -BeTrue
-        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { -not $ArgumentList }
+        Mock Start-Process { throw 'no application is associated' } -ParameterFilter { $FilePath -like 'odopen:*' }
+        Start-ODClient -Reauth @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' -and -not $ArgumentList }
     }
 
     It 'opens the sign-in window with <Email> filled in as <Want>' -ForEach @(
@@ -77,18 +86,11 @@ Describe 'Start-ODClient' {
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' }
     }
 
-    It '-Restart starts OneDrive.exe even when given an address' {
-        Mock Test-ODClientRunning { $false }
-        Start-ODClient -Restart -UserEmail 'a@b.mil' @log | Should -BeTrue
-        Should -Invoke Start-Process -Times 1 -Exactly
-        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' }
-    }
-
     It 'logs 1013 and starts nothing when OneDrive.exe is missing' {
         Mock Get-ODClientPath { $null }
         Mock Test-ODClientRunning { $false }
         Start-ODClient -Background @log | Should -BeFalse
-        Start-ODClient -Restart @log | Should -BeFalse
+        Start-ODClient -Reauth @log | Should -BeFalse
         Should -Invoke Write-ODNagEvent -Times 2 -Exactly -ParameterFilter { $Event -eq 'ClientNotFound' -and -not $Data }
         Should -Invoke Start-Process -Times 0 -Exactly
     }
