@@ -1,3 +1,8 @@
+# The payload holds the user's SID, which only Windows can give, so tests that read a logged event are skipped elsewhere
+BeforeDiscovery {
+    $script:notWindows = [Environment]::OSVersion.Platform -ne 'Win32NT'
+}
+
 BeforeAll {
     $source = Join-Path $PSScriptRoot '..\source'
     . (Join-Path $source 'private\Get-ODNagEventTable.ps1')
@@ -12,7 +17,7 @@ Describe 'Write-ODNagEvent' {
         $script:logger = New-ODNagLogger -LogSource 'T' -FallbackLogPath $script:path
     }
 
-    It 'writes the table ID, entry type and JSON message to the event log' {
+    It 'writes the table ID, entry type and JSON message to the event log' -Skip:$script:notWindows {
         Mock Write-EventLog {}
         Write-ODNagEvent -Logger $logger -Event 'Degraded' -Data @{ upn = 'a@b.c' }
         Should -Invoke Write-EventLog -Times 1 -Exactly -ParameterFilter {
@@ -21,7 +26,7 @@ Describe 'Write-ODNagEvent' {
         }
     }
 
-    It 'falls back to the file with the schema version when Write-EventLog fails' {
+    It 'falls back to the file with the schema version when Write-EventLog fails' -Skip:$script:notWindows {
         Mock Write-EventLog { throw 'no source' }
         Write-ODNagEvent -Logger $logger -Event 'Healthy'
         $line = Get-Content -Path $path | ConvertFrom-Json
@@ -29,14 +34,14 @@ Describe 'Write-ODNagEvent' {
         $line.stage | Should -Be 'Healthy'
     }
 
-    It 'includes the logger base context' {
+    It 'includes the logger base context' -Skip:$script:notWindows {
         Mock Write-EventLog { throw 'no source' }
         $logger.Context['upn'] = 'x@y.z'
         Write-ODNagEvent -Logger $logger -Event 'Healthy'
         (Get-Content -Path $path | ConvertFrom-Json).upn | Should -Be 'x@y.z'
     }
 
-    It 'lets schema fields win over caller data' {
+    It 'lets schema fields win over caller data' -Skip:$script:notWindows {
         Mock Write-EventLog { throw 'no source' }
         Write-ODNagEvent -Logger $logger -Event 'Healthy' -Data @{ stage = 'Evil'; user = 'mallory'; schema = 99; extra = 1 }
         $line = Get-Content -Path $path | ConvertFrom-Json

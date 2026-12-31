@@ -23,3 +23,19 @@ jobs:
       - name: Build
         shell: pwsh
         run: Build-Module -SourcePath ./source/build.psd1
+
+  # The scheduled task runs Windows PowerShell 5.1, so the tests run there too
+  test-windows-powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install modules
+        shell: powershell
+        run: Install-Module Pester, ModuleBuilder -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: Test
+        shell: powershell
+        run: |
+          # 5.1 comes with Pester 3, which can't run these tests
+          Import-Module Pester -MinimumVersion 5.0
+          "Windows PowerShell $($PSVersionTable.PSVersion), Pester $((Get-Module Pester).Version)"
+          Invoke-Pester -Path ./tests -CI -Output Detailed

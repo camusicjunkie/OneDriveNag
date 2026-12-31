@@ -18,7 +18,8 @@ not be exported go in `source/private/`. `Invoke-OneDriveNag.ps1`, `OneDriveProm
 
 ## Test
 
-See the Test section of `README.md`. CI runs the tests, PSScriptAnalyzer and the build on every PR.
+See the Test section of `README.md`. CI runs the tests on PowerShell 7 and on Windows PowerShell 5.1,
+which the scheduled task uses, plus PSScriptAnalyzer and the build, on every PR.
 
 ## Conventions
 

@@ -5,9 +5,11 @@ function Get-ODSyncDiagnostic {
     .DESCRIPTION
         Microsoft doesn't document this file, so nothing here decides whether to prompt. Only the
         counters listed in the function are returned; the file also holds user, device and tenant
-        details, and file names, which are never read out. OneDrive writes different reports to this file:
-        Sync Progress and Sync Verification each have counters the other lacks. reportType says which it was. logStatus is Read, Missing, Unrecognised or Unreadable, so
-        "no problems" can be told apart from "no data". Never throws.
+        details, and file names, which are never read out.
+
+        OneDrive writes two reports to this file, Sync Progress and Sync Verification, and each has
+        counters the other lacks; reportType says which it was. logStatus is Read, Missing, Unrecognised
+        or Unreadable, so "no problems" can be told apart from "no data". Never throws.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
