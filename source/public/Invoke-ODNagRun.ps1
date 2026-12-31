@@ -15,7 +15,7 @@ function Invoke-ODNagRun {
         [Parameter(Mandatory)]
         [pscustomobject] $Logger,
 
-        # Folder holding OneDrivePrompt.xaml and ODSyncUtil.exe
+        # Folder holding OneDrivePrompt.xaml and bin\ODSyncUtil.exe
         [Parameter(Mandatory)]
         [string] $ModuleRoot,
 
@@ -40,7 +40,13 @@ function Invoke-ODNagRun {
         [int] $ClientWaitSeconds = 120,
 
         # Minutes before an unanswered prompt closes itself and is logged as timed out
-        [int] $PromptTimeoutMinutes = 30
+        [int] $PromptTimeoutMinutes = 30,
+
+        # Color theme, from Get-ODPromptTheme
+        [string] $Theme = 'Green',
+
+        # Organization name shown under the address; empty shows none
+        [string] $OrganizationName = ''
     )
 
     # Logged before anything can wait or fail, and before the context has a upn, so it never counts as a user's state
@@ -48,7 +54,7 @@ function Invoke-ODNagRun {
 
     try {
         $xamlPath = Join-Path -Path $ModuleRoot -ChildPath 'OneDrivePrompt.xaml'
-        $syncUtilPath = Join-Path -Path $ModuleRoot -ChildPath 'ODSyncUtil.exe'
+        $syncUtilPath = Join-Path -Path $ModuleRoot -ChildPath 'bin\ODSyncUtil.exe'
 
         # Wait for the client before reading any state: a not-yet-started client looks "signed out"
         $clientRunning = Start-ODClient -Background -TimeoutSeconds $ClientWaitSeconds -Logger $Logger
@@ -89,7 +95,7 @@ function Invoke-ODNagRun {
         if ($decision.Prompt) {
             Invoke-ODNagPrompt -Kind $decision.Prompt -Logger $Logger -XamlPath $xamlPath -UserEmail $userEmail `
                 -AccountKeyPath $AccountKeyPath -SyncUtilPath $syncUtilPath -ExpectedTenantId $ExpectedTenantId `
-                -TimeoutMinutes $PromptTimeoutMinutes
+                -TimeoutMinutes $PromptTimeoutMinutes -Theme $Theme -OrganizationName $OrganizationName
         }
     }
     catch {

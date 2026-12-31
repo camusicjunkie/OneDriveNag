@@ -19,7 +19,7 @@ Describe 'Invoke-OneDriveNag.ps1 exit code and startup log' {
             param($RunBody)
             Set-Content (Join-Path $script:root 'OneDriveNag.psm1') @"
 function New-ODNagLogger { param(`$LogSource, `$FallbackLogPath) [pscustomobject]@{} }
-function Invoke-ODNagRun { param(`$Logger, `$ModuleRoot, `$AccountKeyPath, `$ExpectedTenantId, `$HealthMarkerPath, `$ClientWaitSeconds, `$PromptTimeoutMinutes) $RunBody }
+function Invoke-ODNagRun { param(`$Logger, `$ModuleRoot, `$AccountKeyPath, `$ExpectedTenantId, `$HealthMarkerPath, `$ClientWaitSeconds, `$PromptTimeoutMinutes, `$Theme, `$OrganizationName) $RunBody }
 "@
             New-ModuleManifest -Path (Join-Path $script:root 'OneDriveNag.psd1') -RootModule 'OneDriveNag.psm1' -FunctionsToExport 'New-ODNagLogger', 'Invoke-ODNagRun'
         }
@@ -45,6 +45,17 @@ function Invoke-ODNagRun { param(`$Logger, `$ModuleRoot, `$AccountKeyPath, `$Exp
 
         & $script:start | Should -Be 0
         Test-Path $script:log | Should -BeFalse
+    }
+
+    It 'passes on <Theme> and the organization name "<Name>" when started with <Extra>' -Skip:$script:notWindows -ForEach @(
+        @{ Extra = @(); Theme = 'Green'; Name = '' }
+        @{ Extra = @('-Theme', 'Red', '-OrganizationName', 'Contoso West'); Theme = 'Red'; Name = 'Contoso West' }
+    ) {
+        & $script:newModule "if (`$Theme -ne '$Theme' -or `$OrganizationName -ne '$Name') { throw 'wrong prompt settings' }"
+
+        $null = & $script:shell -STA -NoProfile -ExecutionPolicy Bypass -File $script:entry -ModuleRoot $script:root -FallbackLogPath $script:log @Extra 2>&1
+
+        $LASTEXITCODE | Should -Be 0
     }
 
     # The scheduled task runs exactly this way: Windows PowerShell 5.1, -File, no -ModuleRoot

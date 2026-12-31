@@ -278,4 +278,17 @@ Describe 'Invoke-ODNagRun' {
 
         @($events.Event) | Should -Be @('RunStarted', 'StatusUnknown')
     }
+
+    It 'runs bin\ODSyncUtil.exe under the module root' {
+        & $script:run
+        Should -Invoke Invoke-ODSyncUtil -ParameterFilter { ($ExePath -replace '/', '\') -eq 'C:\mod\bin\ODSyncUtil.exe' }
+    }
+
+    It 'passes the theme and organization name on to the prompt' {
+        Mock Invoke-ODNagPrompt {}
+        $script:states = @('NeedsReauth')
+        Invoke-ODNagRun -Logger (New-ODNagLogger -LogSource 'T' -FallbackLogPath 'x.log') -ModuleRoot 'C:\mod' `
+            -AccountKeyPath 'HKCU:\x' -HealthMarkerPath $script:marker -Theme 'Red' -OrganizationName 'Contoso West'
+        Should -Invoke Invoke-ODNagPrompt -Times 1 -Exactly -ParameterFilter { $Theme -eq 'Red' -and $OrganizationName -eq 'Contoso West' }
+    }
 }
