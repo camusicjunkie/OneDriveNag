@@ -4,11 +4,11 @@ BeforeAll {
 
 Describe 'Get-ODPromptResult' {
     Context 'Reauth prompt' {
-        It 'restarts the client on SignIn while still <State>' -ForEach @(
+        It 'opens the re-auth sign-in on SignIn while still <State>' -ForEach @(
             @{ State = 'NeedsReauth' }, @{ State = 'NotSignedIn' }
         ) {
             $r = Get-ODPromptResult -Action SignIn -Kind Reauth -HealthState $State
-            $r.Launch | Should -Be 'Restart'
+            $r.Launch | Should -Be 'Reauth'
             $r.Events[0].Event | Should -Be 'ReauthActed'
         }
 
@@ -40,7 +40,7 @@ Describe 'Get-ODPromptResult' {
     }
 
     Context 'FirstLogin prompt' {
-        It 'starts the client without a restart on SignIn' {
+        It 'starts the client on SignIn' {
             $r = Get-ODPromptResult -Action SignIn -Kind FirstLogin -AccountConfigured $false
             $r.Launch | Should -Be 'Start'
             $r.Events[0].Event | Should -Be 'FirstLoginActed'

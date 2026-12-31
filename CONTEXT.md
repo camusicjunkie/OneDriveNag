@@ -34,7 +34,7 @@ What one run logs, shows and launches, given the account, the client and the hea
 | No account configured | 1000, then 1001, 1002 or 1004 | `FirstLogin` prompt | OneDrive, if the user chose Sign in |
 | Account configured, client not running | 1010 | Nothing | Nothing |
 | `Healthy` | 1003 if no marker | Nothing | Nothing |
-| `NeedsReauth` or `NotSignedIn` | 1005, then 1006, 1007 or 1008 | `Reauth` prompt | OneDrive restarted, if the user chose Sign in |
+| `NeedsReauth` or `NotSignedIn` | 1005, then 1006, 1007 or 1008 | `Reauth` prompt | OneDrive's sign-in window, if the user chose Sign in |
 | `Degraded` | 1011 | Nothing | Nothing |
 | `Unknown` | 1010 | Nothing | Nothing |
 

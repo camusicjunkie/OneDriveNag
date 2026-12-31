@@ -5,7 +5,7 @@ function Invoke-ODNagPrompt {
     .DESCRIPTION
         Handles FirstLogin and Reauth end to end: logs the Shown event, shows the dialog with the
         kind's text, re-checks the state (the account for FirstLogin, the health state for Reauth),
-        applies Get-ODPromptResult, logs its events and starts or restarts the client. Only this
+        applies Get-ODPromptResult, logs its events and opens the OneDrive sign-in. Only this
         function knows which re-check goes with which kind.
     #>
     [CmdletBinding()]
@@ -71,6 +71,6 @@ function Invoke-ODNagPrompt {
         Write-ODNagEvent -Logger $Logger -Event $e.Event -Data $e.Data
     }
     if ($result.Launch -ne 'None') {
-        $null = Start-ODClient -Restart:($result.Launch -eq 'Restart') -UserEmail $UserEmail -Logger $Logger
+        $null = Start-ODClient -Reauth:($result.Launch -eq 'Reauth') -UserEmail $UserEmail -Logger $Logger
     }
 }
