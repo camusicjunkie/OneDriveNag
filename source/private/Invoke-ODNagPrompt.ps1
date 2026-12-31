@@ -71,6 +71,6 @@ function Invoke-ODNagPrompt {
         Write-ODNagEvent -Logger $Logger -Event $e.Event -Data $e.Data
     }
     if ($result.Launch -ne 'None') {
-        $null = Start-ODClient -Restart:($result.Launch -eq 'Restart') -Logger $Logger
+        $null = Start-ODClient -Restart:($result.Launch -eq 'Restart') -UserEmail $UserEmail -Logger $Logger
     }
 }

@@ -57,7 +57,7 @@ The module now exports only `Invoke-ODNagRun` and `New-ODNagLogger`. These funct
 
    The script only gathers these facts and carries out the result. `Get-ODNagDecision` makes the choice: what to log, which prompt to show, and whether to set, clear or keep the healthy marker. The marker is cleared on NeedsReauth, NotSignedIn and Degraded, and left alone on Unknown.
 5. When the prompt closes, the state is checked again and `Get-ODPromptResult` decides what follows. A re-auth prompt is acted on only if the state is still NeedsReauth or NotSignedIn, and a first-login prompt only if no account is configured yet. If the user signed in through OneDrive's own window while the prompt was open (any other result), the button they clicked is ignored, event 1014 is logged with the action and sync state, and nothing is launched.
-6. Otherwise, if the user clicked **Sign in**, OneDrive is started. For re-auth it is restarted first, so it re-checks its token. Later, timed out and dismissed launch nothing.
+6. Otherwise, if the user clicked **Sign in**, OneDrive is started. For a first login its sign-in window opens with the email address filled in, using Microsoft's `odopen://sync?useremail=` link. For re-auth it is restarted instead, so it re-checks its token. Later, timed out and dismissed launch nothing.
 7. An unanswered prompt closes itself after 30 minutes and is logged as timed out.
 
 WPF needs a single-threaded apartment, so a script started without `-STA` relaunches itself with it. The relaunch forwards the parameters with the module root's trailing backslash removed, and quotes each value so a path ending in a backslash or containing a quote reaches the new process intact.

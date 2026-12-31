@@ -41,7 +41,7 @@ Describe 'Invoke-ODNagPrompt' {
     }
 
     It 'shows the <Kind> text and logs Shown first' -ForEach @(
-        @{ Kind = 'FirstLogin'; WantTitle = 'Sign in to OneDrive'; WantMessage = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.' }
+        @{ Kind = 'FirstLogin'; WantTitle = 'Sign in to OneDrive'; WantMessage = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Your email address will be filled in for you.' }
         @{ Kind = 'Reauth'; WantTitle = 'Sign back in to OneDrive'; WantMessage = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.' }
     ) {
         Invoke-ODNagPrompt -Kind $Kind @common
@@ -74,12 +74,12 @@ Describe 'Invoke-ODNagPrompt' {
         Should -Invoke Start-Process -Times 0 -Exactly
     }
 
-    It 'FirstLogin Sign in logs Acted and starts the client without a shutdown' {
+    It 'FirstLogin Sign in logs Acted and opens the sign-in window with the address filled in' {
         $script:action = 'SignIn'
         Invoke-ODNagPrompt -Kind FirstLogin @common
         $events | Should -Be @('FirstLoginShown', 'FirstLoginActed')
         Should -Invoke Start-Process -Times 1 -Exactly
-        Should -Invoke Start-Process -Times 0 -Exactly -ParameterFilter { $ArgumentList -eq '/shutdown' }
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'odopen://sync?useremail=a@b.mil' }
     }
 
     It 'Reauth Sign in logs Acted and restarts the client' {

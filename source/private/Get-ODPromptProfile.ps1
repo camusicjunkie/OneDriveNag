@@ -17,7 +17,7 @@ function Get-ODPromptProfile {
     $profiles = @{
         FirstLogin = @{
             Title   = 'Sign in to OneDrive'
-            Message = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.'
+            Message = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Your email address will be filled in for you.'
         }
         Reauth     = @{
             Title   = 'Sign back in to OneDrive'
