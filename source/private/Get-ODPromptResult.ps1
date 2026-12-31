@@ -52,18 +52,18 @@ function Get-ODPromptResult {
 
     switch ($Action) {
         'SignIn' {
-            $event = @{ Event = "${Kind}Acted"; Data = @{} }
+            $result = @{ Event = "${Kind}Acted"; Data = @{} }
             $launch = if ($Kind -eq 'Reauth') { 'Restart' } else { 'Start' }
         }
         'Later' {
-            $event = @{ Event = "${Kind}Deferred"; Data = @{} }
+            $result = @{ Event = "${Kind}Deferred"; Data = @{} }
             $launch = 'None'
         }
         default {
-            $event = @{ Event = "${Kind}$Action"; Data = @{} }
+            $result = @{ Event = "${Kind}$Action"; Data = @{} }
             $launch = 'None'
         }
     }
 
-    [pscustomobject]@{ Events = @($event); Launch = $launch }
+    [pscustomobject]@{ Events = @($result); Launch = $launch }
 }

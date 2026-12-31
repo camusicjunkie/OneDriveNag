@@ -10,6 +10,8 @@ function Write-ODNagEvent {
         name is unknown, the event is dropped.
     #>
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidAssignmentToAutomaticVariable', 'Event',
+        Justification = 'Only a parameter name; the automatic $Event exists only in Register-*Event actions')]
     param(
         # Logger from New-ODNagLogger
         [Parameter(Mandatory)]
