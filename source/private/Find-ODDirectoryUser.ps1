@@ -21,7 +21,7 @@ function Find-ODDirectoryUser {
     if ($null -eq $result) { return $null }
 
     [pscustomobject]@{
-        Mail              = if ($result.Properties['mail'].Count -gt 0) { [string]$result.Properties['mail'][0] }
-        UserPrincipalName = if ($result.Properties['userprincipalname'].Count -gt 0) { [string]$result.Properties['userprincipalname'][0] }
+        Mail              = if ($result.Properties['mail'].Count -gt 0) { [string]$result.Properties['mail'][0] } else { $null }
+        UserPrincipalName = if ($result.Properties['userprincipalname'].Count -gt 0) { [string]$result.Properties['userprincipalname'][0] } else { $null }
     }
 }
