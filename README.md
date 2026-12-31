@@ -30,14 +30,16 @@ They mock `Invoke-ODSyncUtil`, so they need no OneDrive or `ODSyncUtil.exe`.
 | `source/private/` | Every other function. The module uses them but does not export them, such as `Invoke-ODSyncUtil`. Their unit tests dot-source the files directly. |
 | `source/OneDriveNag.psd1` | Module manifest. The build stamps the exported function list into the output copy. |
 | `source/Invoke-OneDriveNag.ps1` | Entry point the scheduled task runs. Relaunches with `-STA`, takes the session mutex, imports the module, creates the logger and calls `Invoke-ODNagRun`, which performs the whole Run (state checks, prompt, events, marker). |
-| `source/OneDrivePrompt.xaml` | WPF layout for the prompt window. It holds no title or message text; each prompt kind's text is defined once in the module (`Get-ODPromptProfile`) and passed to `Show-ODNagDialog` by the private `Invoke-ODNagPrompt`. `Invoke-ODNagPrompt` handles a prompt of either kind (`FirstLogin` or `Reauth`) end to end: it shows the dialog, re-checks the state, logs the events and starts or restarts the client. |
+| `source/OneDrivePrompt.xaml` | WPF layout for the prompt window. It holds no title or message text, and its colors are `@Name@` placeholders filled in from `Get-ODPromptTheme`; each prompt kind's text is defined once in the module (`Get-ODPromptProfile`) and passed to `Show-ODNagDialog` by the private `Invoke-ODNagPrompt`. `Invoke-ODNagPrompt` handles a prompt of either kind (`FirstLogin` or `Reauth`) end to end: it shows the dialog, re-checks the state, logs the events and starts or restarts the client. |
 | `source/Register-OneDriveNagSource.ps1` | Optional. Registers the event log source on one machine. The GPO below does the same job. |
 
-The build copies the script, XAML and registration script next to the module, so the output folder holds everything except `ODSyncUtil.exe`. That binary reads per-user sync status; build it and add it to the deployed folder yourself (see [Things to check in a DoD build](#things-to-check-in-a-dod-build)).
+The build copies the script, XAML and registration script next to the module, so the output folder holds everything except `ODSyncUtil.exe`. That binary reads per-user sync status; build it and add it to a `bin` folder inside the deployed folder yourself (see [Things to check in a DoD build](#things-to-check-in-a-dod-build)).
 
 ## Changes in 0.2.0
 
 The module now exports only `Invoke-ODNagRun` and `New-ODNagLogger`. These functions are no longer exported (they are private to the module): `Get-ODAccount`, `Start-ODClient`, `Get-ODHealthState`, `Write-ODNagEvent`, `Show-ODNagDialog`, `Show-ODNagPrompt`, `Get-ODNagDecision` and `Get-ODPromptResult`. The entry script is unaffected.
+
+`ODSyncUtil.exe` is now read from `bin\` under the module folder. Move it there when you deploy this version; left where it was, every signed-in user logs event 1010 (Unknown) and gets no re-auth prompt.
 
 ## How it works
 
@@ -70,9 +72,11 @@ If the script can't start (the module is missing, unreadable or blocked), it wri
 
 | Parameter | Default | Description |
 |---|---|---|
-| `-ModuleRoot` | Script folder | Folder holding the module, XAML, and `ODSyncUtil.exe`. |
+| `-ModuleRoot` | Script folder | Folder holding the module, XAML, and `bin\ODSyncUtil.exe`. |
 | `-ClientWaitSeconds` | `120` | How long to wait for `OneDrive.exe` before checking state. |
 | `-PromptTimeoutMinutes` | `30` | How long an unanswered prompt stays open. |
+| `-Theme` | `Green` | Prompt colors: `Green` or `Red`. |
+| `-OrganizationName` | Empty | Name shown in the prompt under the email address. Empty shows none. |
 | `-ExpectedTenantId` | Empty | Entra tenant GUID the account must match. Empty skips the check. |
 | `-SignInUri` | `https://login.microsoftonline.us/common/v2.0/.well-known/openid-configuration` | Checked when OneDrive is offline, through the user's proxy settings. The default is the US Government cloud; commercial tenants use `login.microsoftonline.com`. Empty never prompts for an offline client. |
 | `-AccountKeyPath` | `HKCU:\Software\Microsoft\OneDrive\Accounts\Business1` | Registry key for the OneDrive Business account. |
@@ -86,10 +90,11 @@ Deploy everything through one GPO under **Computer Configuration**, using Group 
 ### 1. Files (Preferences → Windows Settings → Files)
 
 - **Action:** Update
-- **Source:** `\\<domain>\NETLOGON\OneDriveNag\*`, or a DFS share Domain Computers can read. Put the contents of `build/OneDriveNag/<version>/` there, plus `ODSyncUtil.exe`.
+- **Source:** `\\<domain>\NETLOGON\OneDriveNag\*`, or a DFS share Domain Computers can read. Put the contents of `build/OneDriveNag/<version>/` there, with `ODSyncUtil.exe` in a `bin` folder.
 - **Destination:** `C:\Program Files\OneDriveNag`
+- **Second item for `bin`:** `*` doesn't copy subfolders, so add another Files item from `...\OneDriveNag\bin\ODSyncUtil.exe` to `C:\Program Files\OneDriveNag\bin\ODSyncUtil.exe`.
 
-The item runs as SYSTEM, so users can read the files but not change them.
+The items run as SYSTEM, so users can read the files but not change them.
 
 ### 2. Event source (Preferences → Windows Settings → Registry)
 

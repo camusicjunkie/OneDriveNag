@@ -20,7 +20,7 @@
 #>
 [CmdletBinding()]
 param(
-    # Folder holding OneDriveNag.psd1/.psm1, OneDrivePrompt.xaml and ODSyncUtil.exe; defaults to the script's folder
+    # Folder holding OneDriveNag.psd1/.psm1, OneDrivePrompt.xaml and bin\ODSyncUtil.exe; defaults to the script's folder
     [string] $ModuleRoot = '',
 
     # Seconds to wait for OneDrive.exe to start before evaluating its state
@@ -28,6 +28,13 @@ param(
 
     # Minutes before an unanswered prompt closes itself and is logged as timed out
     [int] $PromptTimeoutMinutes = 30,
+
+    # Prompt colors
+    [ValidateSet('Green', 'Red')]
+    [string] $Theme = 'Green',
+
+    # Organization name shown in the prompt; empty shows none
+    [string] $OrganizationName = '',
 
     # Optional Entra tenant GUID for a strict account match
     [string] $ExpectedTenantId = '',
@@ -116,7 +123,8 @@ try {
     try {
         Invoke-ODNagRun -Logger $logger -ModuleRoot $ModuleRoot -AccountKeyPath $AccountKeyPath `
             -ExpectedTenantId $ExpectedTenantId -HealthMarkerPath $healthMarker -SignInUri $SignInUri -SyncDiagnosticsPath $syncDiagnostics `
-            -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes
+            -ClientWaitSeconds $ClientWaitSeconds -PromptTimeoutMinutes $PromptTimeoutMinutes `
+            -Theme $Theme -OrganizationName $OrganizationName
     }
     catch {
         # Invoke-ODNagRun has already logged RunFailed; make Task Scheduler see the failure too

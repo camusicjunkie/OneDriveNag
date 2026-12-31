@@ -40,14 +40,21 @@ function Invoke-ODNagPrompt {
 
         # Minutes before the prompt closes itself; 0 disables the timeout
         [Parameter(Mandatory)]
-        [int] $TimeoutMinutes
+        [int] $TimeoutMinutes,
+
+        # Color theme, from Get-ODPromptTheme
+        [string] $Theme = 'Green',
+
+        # Organization name shown under the address; empty shows none
+        [string] $OrganizationName = ''
     )
 
     Write-ODNagEvent -Logger $Logger -Event "${Kind}Shown"
 
     $promptProfile = Get-ODPromptProfile -Kind $Kind
     $action = Show-ODNagDialog -XamlPath $XamlPath -UserEmail $UserEmail `
-        -Title $promptProfile.Title -Message $promptProfile.Message -TimeoutMinutes $TimeoutMinutes
+        -Title $promptProfile.Title -Message $promptProfile.Message -TimeoutMinutes $TimeoutMinutes `
+        -Theme $Theme -OrganizationName $OrganizationName
 
     # Re-check before acting: the user may have signed in through OneDrive's own window while ours was open
     $recheck = if ($Kind -eq 'FirstLogin') {

@@ -28,7 +28,7 @@ Describe 'Invoke-ODNagPrompt' {
         $script:events = [System.Collections.Generic.List[string]]::new()
         $script:action = 'Later'
         Mock Show-ODNagDialog {
-            $script:seen = @{ Title = $Title; Message = $Message; UserEmail = $UserEmail; TimeoutMinutes = $TimeoutMinutes; XamlPath = $XamlPath }
+            $script:seen = @{ Title = $Title; Message = $Message; UserEmail = $UserEmail; TimeoutMinutes = $TimeoutMinutes; XamlPath = $XamlPath; Theme = $Theme; OrganizationName = $OrganizationName }
             $script:action
         }
         Mock Write-ODNagEvent { $script:events.Add($Event) }
@@ -52,6 +52,12 @@ Describe 'Invoke-ODNagPrompt' {
         $seen.TimeoutMinutes | Should -Be 5
         $seen.XamlPath | Should -Be 'x.xaml'
         $events[0] | Should -Be "${Kind}Shown"
+    }
+
+    It 'passes the theme and organization name to the dialog' {
+        Invoke-ODNagPrompt -Kind 'Reauth' @common -Theme 'Red' -OrganizationName 'Contoso West'
+        $seen.Theme | Should -Be 'Red'
+        $seen.OrganizationName | Should -Be 'Contoso West'
     }
 
     It '<Kind> <Action> logs <Want> and launches nothing' -ForEach @(

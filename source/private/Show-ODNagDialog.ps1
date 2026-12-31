@@ -28,17 +28,31 @@ function Show-ODNagDialog {
         [string] $Message,
 
         # Minutes before the prompt closes itself; 0 disables the timeout
-        [int] $TimeoutMinutes = 30
+        [int] $TimeoutMinutes = 30,
+
+        # Color theme, from Get-ODPromptTheme
+        [string] $Theme = 'Green',
+
+        # Organization name shown under the address; empty shows none
+        [string] $OrganizationName = ''
     )
 
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
-    [xml]$xaml = Get-Content -Path $XamlPath -Raw
-    $window = [Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new($xaml))
+    $window = Import-ODNagWindow -XamlPath $XamlPath -Colors (Get-ODPromptTheme -Theme $Theme)
 
     ($window.FindName('TitleText')).Text   = $Title
     ($window.FindName('MessageText')).Text = $Message
     ($window.FindName('EmailText')).Text   = $UserEmail
+
+    if ($OrganizationName) {
+        # WPF has no letter spacing, so the spaces go in the text; screen readers get the plain name
+        $organization = $window.FindName('OrganizationText')
+        $organization.Text = $OrganizationName.ToUpperInvariant().ToCharArray() -join ' '
+        [Windows.Automation.AutomationProperties]::SetName($organization, $OrganizationName)
+        ($window.FindName('OrganizationBox')).Visibility = 'Visible'
+        $window.Height += 40
+    }
 
     # The handlers record the user's choice in Tag; Alt+F4 leaves it as Dismissed
     $window.Tag = 'Dismissed'

@@ -1,3 +1,4 @@
+<!-- Import-ODNagWindow replaces each @Name@ with a color from Get-ODPromptTheme -->
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Action Required" Height="360" Width="520"
@@ -23,7 +24,14 @@
     </Style>
   </Window.Resources>
 
-  <Border CornerRadius="10" Background="#FF1B1F27" BorderBrush="#FF2E3440" BorderThickness="1">
+  <Border CornerRadius="10" BorderBrush="@Border@" BorderThickness="1">
+    <Border.Background>
+      <RadialGradientBrush Center="0.5,0" GradientOrigin="0.5,0" RadiusX="0.85" RadiusY="1.15">
+        <GradientStop Color="@GradientTop@" Offset="0"/>
+        <GradientStop Color="@GradientMiddle@" Offset="0.5"/>
+        <GradientStop Color="@GradientEdge@" Offset="1"/>
+      </RadialGradientBrush>
+    </Border.Background>
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -31,7 +39,7 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <Border Grid.Row="0" CornerRadius="10,10,0,0" Background="#FF0B5FA5" Padding="20,16">
+      <Border Grid.Row="0" CornerRadius="10,10,0,0" Background="#40000000" BorderBrush="@Accent@" BorderThickness="0,0,0,1" Padding="24,16">
         <StackPanel Orientation="Horizontal">
           <TextBlock Text="&#xE753;" FontFamily="Segoe MDL2 Assets" Foreground="White" FontSize="26"
                      VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -41,30 +49,34 @@
       </Border>
 
       <StackPanel Grid.Row="1" Margin="24,20">
-        <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="#FFE5E9F0" FontSize="14" LineHeight="20"/>
-        <Border Margin="0,16,0,0" CornerRadius="6" Background="#FF232833" Padding="12,10">
+        <TextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="@Text@" FontSize="14" LineHeight="20"/>
+        <Border Margin="0,16,0,0" CornerRadius="6" Background="#59000000" BorderBrush="@Border@" BorderThickness="1" Padding="12,10">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-              <TextBlock Text="Sign in as" Foreground="#FF8A93A2" FontSize="11"/>
+              <TextBlock Text="Sign in as" Foreground="@Label@" FontSize="11"/>
               <TextBlock x:Name="EmailText" Foreground="White" FontSize="15" FontWeight="SemiBold"
                          TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <Button x:Name="CopyButton" Grid.Column="1" Content="Copy" ToolTip="Copy the email address"
                     Height="30" Width="76" Margin="12,0,0,0" VerticalAlignment="Center"
-                    Background="#FF2E3440" Foreground="#FFE5E9F0"/>
+                    Background="@CopyButton@" Foreground="White"/>
           </Grid>
         </Border>
+        <!-- Show-ODNagDialog fills this in and shows it when there is an organization name. The Viewbox shrinks a long one -->
+        <Viewbox x:Name="OrganizationBox" Visibility="Collapsed" Margin="0,22,0,0" StretchDirection="DownOnly" HorizontalAlignment="Center">
+          <TextBlock x:Name="OrganizationText" FontFamily="Segoe UI Light, Segoe UI" FontSize="15" Foreground="@Text@"/>
+        </Viewbox>
       </StackPanel>
 
       <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="24,0,24,20">
         <Button x:Name="LaterButton" Content="Remind me later" Height="36" Width="130" Margin="0,0,10,0"
-                Background="#FF2E3440" Foreground="#FFE5E9F0"/>
+                Background="@LaterButton@" Foreground="@Text@"/>
         <Button x:Name="SignInButton" Content="Sign in now" Height="36" Width="130"
-                Background="#FF0B5FA5" Foreground="White" FontWeight="SemiBold"/>
+                Background="@Accent@" Foreground="White" FontWeight="SemiBold"/>
       </StackPanel>
     </Grid>
   </Border>
