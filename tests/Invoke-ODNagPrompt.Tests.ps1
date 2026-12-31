@@ -41,7 +41,7 @@ Describe 'Invoke-ODNagPrompt' {
     }
 
     It 'shows the <Kind> text and logs Shown first' -ForEach @(
-        @{ Kind = 'FirstLogin'; WantTitle = 'Sign in to OneDrive'; WantMessage = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.' }
+        @{ Kind = 'FirstLogin'; WantTitle = 'Sign in to OneDrive'; WantMessage = 'Sign in to OneDrive to sync your Desktop, Documents, and Pictures folders. Your email address will be filled in for you.' }
         @{ Kind = 'Reauth'; WantTitle = 'Sign back in to OneDrive'; WantMessage = 'You are signed out of OneDrive. Sign in again to keep syncing your Desktop, Documents, and Pictures folders. Copy the email address below and use it when OneDrive asks you to sign in.' }
     ) {
         Invoke-ODNagPrompt -Kind $Kind @common
