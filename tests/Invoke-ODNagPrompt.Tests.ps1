@@ -74,12 +74,12 @@ Describe 'Invoke-ODNagPrompt' {
         Should -Invoke Start-Process -Times 0 -Exactly
     }
 
-    It 'FirstLogin Sign in logs Acted and starts the client without a shutdown' {
+    It 'FirstLogin Sign in logs Acted and opens the sign-in window with the address filled in' {
         $script:action = 'SignIn'
         Invoke-ODNagPrompt -Kind FirstLogin @common
         $events | Should -Be @('FirstLoginShown', 'FirstLoginActed')
         Should -Invoke Start-Process -Times 1 -Exactly
-        Should -Invoke Start-Process -Times 0 -Exactly -ParameterFilter { $ArgumentList -eq '/shutdown' }
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'odopen://sync?useremail=a@b.mil' }
     }
 
     It 'Reauth Sign in logs Acted and restarts the client' {

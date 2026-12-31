@@ -56,6 +56,34 @@ Describe 'Start-ODClient' {
         Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { -not $ArgumentList }
     }
 
+    It 'opens the sign-in window with <Email> filled in as <Want>' -ForEach @(
+        @{ Email = 'first.last@example.mil'; Want = 'first.last@example.mil' }
+        @{ Email = 'a+b&c=d@example.mil'; Want = 'a%2Bb%26c%3Dd@example.mil' }
+    ) {
+        Start-ODClient -UserEmail $Email @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq "odopen://sync?useremail=$Want" }
+    }
+
+    It 'starts OneDrive.exe when the address is only a logon name' {
+        Start-ODClient -UserEmail 'jdoe' @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' }
+    }
+
+    It 'starts OneDrive.exe when the sign-in link is not registered' {
+        Mock Start-Process { throw 'no application is associated' } -ParameterFilter { $FilePath -like 'odopen:*' }
+        Start-ODClient -UserEmail 'a@b.mil' @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' }
+    }
+
+    It '-Restart starts OneDrive.exe even when given an address' {
+        Mock Test-ODClientRunning { $false }
+        Start-ODClient -Restart -UserEmail 'a@b.mil' @log | Should -BeTrue
+        Should -Invoke Start-Process -Times 1 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'C:\OneDrive.exe' }
+    }
+
     It 'logs 1013 and starts nothing when OneDrive.exe is missing' {
         Mock Get-ODClientPath { $null }
         Mock Test-ODClientRunning { $false }
